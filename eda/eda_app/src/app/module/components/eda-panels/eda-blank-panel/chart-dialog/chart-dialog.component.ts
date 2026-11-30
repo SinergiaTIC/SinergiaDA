@@ -891,11 +891,7 @@ export class ChartDialogComponent {
         // Save assignedColors in config and chart
         this.chart['assignedColors'] = [...this.assignedColors];
         this.controller.params.config.config.getConfig()['assignedColors'] = [...this.assignedColors];
-        this.stylesProviderService.syncPaletteName(
-            this.controller.params.config.config.getConfig(),
-            this.selectedPalette?.name
-        );
-        this.stylesProviderService.syncPaletteName(this.chart, this.selectedPalette?.name);
+        // paletteName was already persisted up front (this.chart and config); no need to sync again.
         this.chart['uniqueBarColors'] = [...this.uniqueBarColors];
         this.controller.params.config.config.getConfig()['uniqueBarColors'] = [...this.uniqueBarColors];
 
