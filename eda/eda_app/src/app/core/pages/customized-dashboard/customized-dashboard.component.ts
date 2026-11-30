@@ -21,9 +21,9 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
   public canEdit: boolean = false;
   public showEditDialog: boolean = false;
   public haveUnsavedChanges: boolean = false;
-  public sidebarOpen: boolean = true;
+  public isPinned: boolean = localStorage.getItem('portalSidebarPinned') !== 'false';
+  public sidebarOpen: boolean = this.isPinned;
   public sidebarLocked: boolean = false;
-  public isPinned: boolean = true;
   public isMobile: boolean = window.innerWidth <= 768;
   private _closeTimer: ReturnType<typeof setTimeout> | null = null;
   private _dashboardsLoaded: boolean = false;
@@ -61,7 +61,12 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
 
   togglePin(): void {
     this.isPinned = !this.isPinned;
-    if (this.isPinned) this.sidebarOpen = true;
+    localStorage.setItem('portalSidebarPinned', String(this.isPinned));
+    if (this.isPinned) {
+      this.sidebarOpen = true;
+    } else {
+      this.closeSidebar();
+    }
   }
 
   async ngOnInit(): Promise<void> {
