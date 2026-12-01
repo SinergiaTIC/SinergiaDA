@@ -21,12 +21,11 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
   public canEdit: boolean = false;
   public showEditDialog: boolean = false;
   public haveUnsavedChanges: boolean = false;
-  public isPinned: boolean = localStorage.getItem('portalSidebarPinned') !== 'false';
-  public sidebarOpen: boolean = this.isPinned;
+  public sidebarOpen: boolean = true;
   public sidebarLocked: boolean = false;
+  public isPinned: boolean = true;
   public isMobile: boolean = window.innerWidth <= 768;
   private _closeTimer: ReturnType<typeof setTimeout> | null = null;
-  private _dashboardsLoaded: boolean = false;
 
   get sidebarWidth(): string { return this.isMobile ? '30dvw' : '16dvw'; }
 
@@ -61,12 +60,7 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
 
   togglePin(): void {
     this.isPinned = !this.isPinned;
-    localStorage.setItem('portalSidebarPinned', String(this.isPinned));
-    if (this.isPinned) {
-      this.sidebarOpen = true;
-    } else {
-      this.closeSidebar();
-    }
+    if (this.isPinned) this.sidebarOpen = true;
   }
 
   async ngOnInit(): Promise<void> {
@@ -80,7 +74,6 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
       this.publicDashboards = (open || []).sort((a: any, b: any) =>
         (a.config?.title || '').localeCompare(b.config?.title || '')
       );
-      this._dashboardsLoaded = true;
     } catch (err) {
       console.error('[CustomizedDashboard] Error loading public dashboards:', err);
     }
@@ -89,7 +82,7 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
       next: ({ value }) => {
         const config = this._parsePortalConfig(value);
         this.sidebarHtml = config.html;
-        this.selectedInitialDashboardId = this._validInitialDashboardId(config.initialDashboardId);
+        this.selectedInitialDashboardId = config.initialDashboardId;
         this._applySidebarHtml(this.sidebarHtml);
         this._updateIframeSrc();
       },
@@ -118,12 +111,6 @@ export class CustomizedDashboardComponent implements OnInit, OnDestroy {
       error: (err) => console.error('Error saving portal config', err)
     });
     this.alertService.addSuccess($localize`:@@customHtmlSaved:HTML personalizado guardado correctamente.`);
-  }
-
-  /** Ignore a configured dashboard that no longer exists so the portal never opens a broken iframe. */
-  private _validInitialDashboardId(id: string): string {
-    if (!id || !this._dashboardsLoaded || this.publicDashboards.length === 0) return id;
-    return this.publicDashboards.some((dashboard: any) => dashboard._id === id) ? id : '';
   }
 
   private _parsePortalConfig(value: string): { html: string; initialDashboardId: string } {
