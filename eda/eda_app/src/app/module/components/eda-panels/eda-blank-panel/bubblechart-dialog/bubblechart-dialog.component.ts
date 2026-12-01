@@ -116,6 +116,12 @@ export class BubblechartDialog implements OnInit, AfterViewChecked {
     this.myPanelChartComponent.changeChartType();
   }
 
+  /** An individual series color was edited, so the chart is no longer using a named palette. */
+  onIndividualColorChanged(): void {
+    this.selectedPalette = null;
+    this.handleInputColor();
+  }
+
   /** Applies the full palette to the chart */
   onPaletteSelected(): void {
     if (!this.selectedPalette) return;

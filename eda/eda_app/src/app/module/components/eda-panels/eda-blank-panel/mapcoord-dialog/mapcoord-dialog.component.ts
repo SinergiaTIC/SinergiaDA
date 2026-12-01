@@ -148,6 +148,12 @@ export class MapCoordDialogComponent implements OnInit, AfterViewChecked {
     }
   }
 
+  /** An individual series color was edited, so the chart is no longer using a named palette. */
+  onIndividualColorChanged(): void {
+    this.selectedPalette = null;
+    this.handleInputColor();
+  }
+
   renderMap() {
     const leafletMap = this.myPanelChartComponent.componentRef.instance;
     leafletMap.changeScale(this.logarithmicScale);

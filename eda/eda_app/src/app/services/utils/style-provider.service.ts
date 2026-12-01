@@ -57,9 +57,9 @@ export class StyleProviderService {
 			|| this.ChartsPalettes?.[0];
 	}
 
-	/** Resolves a saved palette name, falling back to the current dashboard palette. */
+	/** Resolves a saved palette name. Returns undefined when none is saved, so the dropdown shows its placeholder. */
 	public resolveChartPalette(name?: string): any {
-		return this.getPaletteByName(name) || this.getCurrentChartPalette();
+		return this.getPaletteByName(name);
 	}
 
 	/** Finds a palette whose colors match the ones saved by a chart. */
@@ -90,13 +90,19 @@ export class StyleProviderService {
 
 	/** Resolves the palette used by a chart from its saved colors first, then from its saved name. */
 	public resolveChartPaletteForConfig(config: any): any {
+		// With unique bar colors active the palette is not applied as a whole, so only an
+		// explicitly saved name can identify it.
+		if (config?.['showUniqueColors']) {
+			return this.getPaletteByName(config?.['paletteName']);
+		}
+
 		const rawColors = config?.['assignedColors'] || config?.['colors'] || [];
 		const colors = Array.isArray(rawColors)
 			? rawColors.map(color => typeof color === 'string' ? color : color?.color)
 			: [];
+		// No fallback to the dashboard palette: custom colors must leave the dropdown empty.
 		return this.findPaletteByColors(colors)
-			|| this.getPaletteByName(config?.['paletteName'])
-			|| this.getCurrentChartPalette();
+			|| this.getPaletteByName(config?.['paletteName']);
 	}
 
 	/** Persists (or clears) the palette name used by a chart in its config. */

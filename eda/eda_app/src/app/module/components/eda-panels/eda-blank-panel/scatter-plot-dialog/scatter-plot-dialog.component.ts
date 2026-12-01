@@ -139,6 +139,12 @@ export class ScatterPlotDialog implements OnInit, AfterViewChecked {
     this.myPanelChartComponent.changeChartType();
   }
 
+  /** An individual series color was edited, so the chart is no longer using a named palette. */
+  onIndividualColorChanged(): void {
+    this.selectedPalette = null;
+    this.handleInputColor();
+  }
+
   /** PALETTE */
   onPaletteSelected(): void {
     if (!this.selectedPalette) return;

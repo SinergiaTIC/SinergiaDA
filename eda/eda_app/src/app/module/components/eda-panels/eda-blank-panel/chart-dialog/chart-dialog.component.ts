@@ -757,6 +757,28 @@ export class ChartDialogComponent {
 
     }
 
+    /** Clears the palette name from both the chart and its config. */
+    private clearPaletteSelection(): void {
+        this.selectedPalette = null;
+        this.stylesProviderService.syncPaletteName(this.chart, undefined);
+        this.stylesProviderService.syncPaletteName(
+            this.controller.params.config.config.getConfig(),
+            undefined
+        );
+    }
+
+    /** An individual series color was edited, so the chart is no longer using a named palette. */
+    onIndividualColorChanged(): void {
+        this.clearPaletteSelection();
+        this.handleInputColor();
+    }
+
+    /** An individual bar color was edited, so the chart is no longer using a named palette. */
+    onUniqueColorChanged(): void {
+        this.clearPaletteSelection();
+        this.handleUniqueColorInput();
+    }
+
     private updateChartView(): void {
         if (!this.panelChartComponent?.componentRef?.instance) {
             console.error('No hay componentRef disponible');
@@ -879,7 +901,7 @@ export class ChartDialogComponent {
     saveChartConfig() {
         // Persist the selected palette name up front so it survives even if color
         // application below fails for a particular chart.
-        this.chart['paletteName'] = this.selectedPalette?.name;
+        this.stylesProviderService.syncPaletteName(this.chart, this.selectedPalette?.name);
         this.stylesProviderService.syncPaletteName(
             this.controller.params.config.config.getConfig(),
             this.selectedPalette?.name
