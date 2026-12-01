@@ -75,7 +75,7 @@ export class ChartDialogComponent {
     public columnsTooltip = $localize`:@@columnsTooltip:Elige cuantas columnas quieres mostrar`
     public tooltipBlockedByComparative = $localize`:@@tooltipBlockedByComparative:Bloqueado porque comparativa está activa`
     public tooltipBlockedByTrendOrPrediction = $localize`:@@tooltipBlockedByTrendOrPrediction:Bloqueado porque tendencia o predicción está activa`
-    
+
     // Save the original label values
     private originalLabelValues: {
         addTrend: boolean;
@@ -221,7 +221,7 @@ export class ChartDialogComponent {
                 };
             });
         }
-        
+
         // Load uniqueBarColors from chartLabels (for bars) before applyColorsToChart
         const savedUniqueColors = this.controller.params.config.config.getConfig()['uniqueBarColors'] || [];
         const barLabels: string[] = this.chart.chartLabels || [];
@@ -264,12 +264,12 @@ export class ChartDialogComponent {
     // Get labels based on chart type
     private getChartLabels(): string[] {
         const type = this.chart['edaChart'];
-        
+
         switch (type) {
             case 'doughnut':
             case 'polarArea':
                 return this.chart.chartLabels || [];
-                
+
             default:
                 return this.chart.chartDataset?.map(d => d.label) || [];
         }
@@ -441,7 +441,7 @@ export class ChartDialogComponent {
         config.showPointLines = this.showPointLines;
         config.showPredictionLines = this.showPredictionLines;
         config.numberOfColumns = this.numberOfColumns;
-        
+
         properties.config = c;
         /** Update chart */
         this.panelChartConfig = new PanelChart(this.panelChartConfig);
@@ -637,7 +637,7 @@ export class ChartDialogComponent {
             // Update chartColors
             this.chart.chartColors[0].backgroundColor = this.assignedColors.map(c => c.color);
             this.chart.chartColors[0].borderColor = this.assignedColors.map(c => c.color);
-            
+
             // Update chartDataset
             if (this.chart.chartDataset && this.chart.chartDataset[0]) {
                 this.chart.chartDataset[0] = {
@@ -647,16 +647,16 @@ export class ChartDialogComponent {
                 };
             }
             break;
-                
+
             case 'histogram':
                 if (this.assignedColors.length > 0) {
                     const color = this.assignedColors[0].color;
-                    
+
                     this.chart.chartColors = [{
                         backgroundColor: color,
                         borderColor: color
                     }];
-                    
+
                     if (this.chart.chartDataset?.[0]) {
                         this.chart.chartDataset[0] = {
                             ...this.chart.chartDataset[0],
@@ -666,7 +666,7 @@ export class ChartDialogComponent {
                     }
                 }
                 break;
-                
+
             default: {
                 const isBar = (this.chart.chartType as string) === 'bar' || (this.chart.chartType as string) === 'horizontalBar';
 
@@ -757,6 +757,28 @@ export class ChartDialogComponent {
 
     }
 
+    /** Clears the palette name from both the chart and its config. */
+    private clearPaletteSelection(): void {
+        this.selectedPalette = null;
+        this.stylesProviderService.syncPaletteName(this.chart, undefined);
+        this.stylesProviderService.syncPaletteName(
+            this.controller.params.config.config.getConfig(),
+            undefined
+        );
+    }
+
+    /** An individual series color was edited, so the chart is no longer using a named palette. */
+    onIndividualColorChanged(): void {
+        this.clearPaletteSelection();
+        this.handleInputColor();
+    }
+
+    /** An individual bar color was edited, so the chart is no longer using a named palette. */
+    onUniqueColorChanged(): void {
+        this.clearPaletteSelection();
+        this.handleUniqueColorInput();
+    }
+
     private updateChartView(): void {
         if (!this.panelChartComponent?.componentRef?.instance) {
             console.error('No hay componentRef disponible');
@@ -765,15 +787,15 @@ export class ChartDialogComponent {
 
         const chartInstance = this.panelChartComponent.componentRef.instance;
         const type = this.chart['edaChart'];
-        
+
 
         // Update inject and force change detection
         chartInstance.inject = { ...this.chart };
-        
+
         // Update the Chart.js chart directly
         if (chartInstance.edaChart?.chart) {
             const chartJs = chartInstance.edaChart.chart;
-            
+
             switch (type) {
                 case 'doughnut':
                 case 'polarArea':
@@ -783,7 +805,7 @@ export class ChartDialogComponent {
                         chartJs.data.datasets[0].borderColor = this.chart.chartColors[0].borderColor;
                     }
                     break;
-                    
+
                 default:
                     // For other charts, update each dataset
                     this.chart.chartDataset.forEach((dataset, index) => {
@@ -795,11 +817,11 @@ export class ChartDialogComponent {
                     });
                     break;
             }
-            
+
             // Force update
-            chartJs.update(); 
+            chartJs.update();
         }
-        
+
         // Call the component's updateChart method
         if (chartInstance.updateChart) {
             chartInstance.updateChart();
@@ -879,7 +901,7 @@ export class ChartDialogComponent {
     saveChartConfig() {
         // Persist the selected palette name up front so it survives even if color
         // application below fails for a particular chart.
-        this.chart['paletteName'] = this.selectedPalette?.name;
+        this.stylesProviderService.syncPaletteName(this.chart, this.selectedPalette?.name);
         this.stylesProviderService.syncPaletteName(
             this.controller.params.config.config.getConfig(),
             this.selectedPalette?.name
@@ -891,7 +913,6 @@ export class ChartDialogComponent {
         // Save assignedColors in config and chart
         this.chart['assignedColors'] = [...this.assignedColors];
         this.controller.params.config.config.getConfig()['assignedColors'] = [...this.assignedColors];
-        // paletteName was already persisted up front (this.chart and config); no need to sync again.
         this.chart['uniqueBarColors'] = [...this.uniqueBarColors];
         this.controller.params.config.config.getConfig()['uniqueBarColors'] = [...this.uniqueBarColors];
 

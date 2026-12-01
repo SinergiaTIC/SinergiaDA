@@ -128,6 +128,12 @@ export class TreeMapDialog implements OnInit, AfterViewChecked {
     this.myPanelChartComponent.changeChartType();
   }
 
+  /** An individual series color was edited, so the chart is no longer using a named palette. */
+  onIndividualColorChanged(): void {
+    this.selectedPalette = null;
+    this.handleInputColor();
+  }
+
   /** Apply full palette to the chart */
   onPaletteSelected(): void {
     if (!this.selectedPalette) return;

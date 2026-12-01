@@ -4061,6 +4061,14 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>-- Seleccione una paleta --</source>
         <target>-- Select a palette --</target>
       </trans-unit>
+      <trans-unit id="ChangeDefaultsColors">
+        <source>Paleta aplicada:</source>
+        <target>Applied palette:</target>
+      </trans-unit>
+      <trans-unit id="noPalettePlaceholder">
+        <source>Ninguna</source>
+        <target>None</target>
+      </trans-unit>
       <trans-unit id="scenarios">
         <source>Escenarios</source>
         <target>Scenarios</target>
