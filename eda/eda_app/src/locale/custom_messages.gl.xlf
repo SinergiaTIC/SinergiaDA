@@ -455,10 +455,6 @@
     <source>Color de la serie</source>
     <target>Cor da serie</target>
   </trans-unit>
-  <trans-unit id="colorLabelTrendLine">
-    <source>Color de la línea de tendencia</source>
-    <target>Cor da liña de tendencia</target>
-  </trans-unit>
   <trans-unit id="colorLabelLine">
     <source>Color de línea</source>
     <target>Cor da liña</target>
