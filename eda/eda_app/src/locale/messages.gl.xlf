@@ -5712,6 +5712,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Color de la serie</source>
         <target>Cor da serie</target>
       </trans-unit>
+      <trans-unit id="colorLabelTrendLine">
+        <source>Color de la línea de tendencia</source>
+        <target>Cor da liña de tendencia</target>
+      </trans-unit>
       <trans-unit id="panelTitleOptions">
         <source>Opciones de visualización</source>
         <target>Opcións de visualización</target>

@@ -198,6 +198,8 @@
                             <span class="chart-color-label" i18n="@@colorLabelSeries">Color de la serie</span>
                           } @else if (i === 0 && showChartFillColor) {
                             <span class="chart-color-label" i18n="@@colorChartBorderLabel">Color del borde</span>
+                          } @else if (isKpiTrend && i === 1) {
+                            <span class="chart-color-label" i18n="@@colorLabelTrendLine">Color de la línea de tendencia</span>
                           } @else {
                             <span class="chart-color-label"></span>
                           }
