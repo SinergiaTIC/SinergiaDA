@@ -809,7 +809,7 @@ export class DashboardPage implements OnInit {
 
   // Dynamic filter UI (sidebar/panel toggles) only makes sense if there's at least one EDA panel.
   // Non-graph panels (title/tabs) carry no query and blank panels are saved without one until
-  // configured, so requiring an actual query avoids the legacy fallback (no queryMode -> EDA)
+  // configured, so requiring an actual query avoids the legacy fallback (no queryMode -> Edalytics query mode)
   // activating the toggle because of them.
   public dynamicFiltersAvailable(): boolean {
     return this.panels.some((p: any) =>
