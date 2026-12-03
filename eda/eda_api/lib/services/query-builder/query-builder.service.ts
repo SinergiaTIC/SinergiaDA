@@ -1135,7 +1135,61 @@ export abstract class QueryBuilderService {
         //Get sql formated filters ad types
         const formatedFilters: any[] = [];
         filters.forEach(filter => {
-            formatedFilters.push({ string: this.filterToString(filter ), type: filter.filter_type, col: filter.filter_column });
+
+            // Global filter applied to a SQL panel: match filter_column directly against
+            // the SQL marks (e.g. filter_column="type" matches ${c.type}). filter.joins (the
+            // BFS path) is not used for column matching: the BFS may find a path whose join
+            // columns don't include the filter column, while filter_column already holds the
+            // exact column the user selected.
+            if (filter.isGlobal === true && filter.filter_type !== 'between') {
+                const filterCol: string = filter.filter_column;
+                const markHit = filterMarks.some((mark: string) => {
+                    const subs = mark.slice(mark.indexOf('{') + 1, mark.indexOf('}'));
+                    const markCol = subs.slice(subs.indexOf('.') + 1);
+                    return markCol.toUpperCase() === filterCol.toUpperCase();
+                });
+                if (markHit) {
+                    const colType: string = filter.filter_column_type;
+                    const rawValues: any[] = (filter.valueListSource && filter.filter_codes?.[0]?.value1?.length > 0)
+                        ? filter.filter_codes[0].value1
+                        : (filter.filter_elements?.[0]?.value1 || []);
+                    let valuesStr: string | null;
+                    if (colType === 'numeric') {
+                        // Filter out 'emptyString' and other non-numeric sentinels before Number()
+                        // conversion: Number('emptyString') is NaN and yields invalid "in (NaN)" SQL.
+                        const validNums: number[] = rawValues
+                            .filter((v: any) => v !== 'emptyString' && v !== null && v !== undefined && v !== '')
+                            .map((v: any) => Number(v))
+                            .filter((n: number) => !isNaN(n));
+                        valuesStr = validNums.length > 0 ? validNums.join(', ') : null;
+                    } else {
+                        const mappedVals = rawValues.map((v: any) => `'${String(v).replace(/'/g, "''")}'`);
+                        valuesStr = mappedVals.length > 0 ? mappedVals.join(', ') : null;
+                    }
+                    if (valuesStr !== null) {
+                        // Build "tableName.filterCol in (values)" so sqlQuery's indexOf('.') always
+                        // finds the table/column separator, not a decimal dot inside the values.
+                        // filter_table may be a child_id ("table.col.col") — take only the first segment.
+                        const tablePrefix: string = ((filter.filter_table as string) || filterCol).split('.')[0];
+                        formatedFilters.push({ string: `${tablePrefix}.${filterCol} in (${valuesStr})`, type: filter.filter_type, col: filterCol });
+                    } else {
+                        // Only non-numeric sentinels selected (e.g. 'emptyString' = NULL).
+                        // Substitute the matching mark directly with IS NULL; sqlQuery would try to
+                        // replace the mark anyway but cannot express NULL for SQL panels.
+                        for (const mark of filterMarks) {
+                            const subs = mark.slice(mark.indexOf('{') + 1, mark.indexOf('}'));
+                            const markCol = subs.slice(subs.indexOf('.') + 1);
+                            if (markCol.toUpperCase() === filterCol.toUpperCase()) {
+                                query = query.replace(mark, `${subs} IS NULL`);
+                            }
+                        }
+                    }
+                } else {
+                    formatedFilters.push({ string: this.filterToString(filter), type: filter.filter_type, col: filter.filter_column });
+                }
+            } else {
+                formatedFilters.push({ string: this.filterToString(filter), type: filter.filter_type, col: filter.filter_column });
+            }
         });
 
         return this.sqlQuery(query, formatedFilters, filterMarks);
