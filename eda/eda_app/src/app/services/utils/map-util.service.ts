@@ -105,6 +105,8 @@ export class MapUtilsService extends ApiService {
           aggregated[numIdx] = group.reduce((s: number, p: any) => s + (p[numIdx] || 0), 0);
         }
         aggregated._clusterCount = group.length;
+        // Keep member coordinates (as [lat, lng]) so a double-click can zoom into the cluster
+        aggregated._clusterLatLngs = group.map((p: any) => [parseFloat(p[1]), parseFloat(p[0])]);
         result.push(aggregated);
       }
     }
@@ -166,6 +168,8 @@ export class MapUtilsService extends ApiService {
         color: d._clusterCount ? "white" : "black",
         fillColor: color,
         fillOpacity: 0.8,
+        // Avoid the map's native double-click zoom firing alongside the cluster zoom-in
+        bubblingMouseEvents: false,
       };
       if (lat && lon) {
         const circle = L.circleMarker(
@@ -176,14 +180,42 @@ export class MapUtilsService extends ApiService {
           className: "custom",
           autoPan: false,
         });
-        circle.on("mouseover", function (e) {
+        circle.on("mouseover", function () {
           this.openPopup();
+          const popupEl = this.getPopup()?.getElement();
+          if (popupEl && !popupEl.dataset.hoverBound) {
+            popupEl.dataset.hoverBound = "1";
+            // Keep the popup open while the pointer is over it so embedded links stay clickable
+            popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+              const markerEl = this.getElement();
+              const entered = ev.relatedTarget as Node | null;
+              if (markerEl && entered && markerEl.contains(entered)) return;
+              this.closePopup();
+            });
+          }
         });
         circle.on("mouseout", function (e) {
+          // Keep the popup open when the pointer moves onto it so embedded links stay clickable
+          const popupEl = this.getPopup()?.getElement();
+          const entered = e.originalEvent?.relatedTarget as Node | null;
+          if (popupEl && entered && popupEl.contains(entered)) return;
           this.closePopup();
         });
+        let clickTimer: any = null;
         circle.on("click", () => {
-          this.linkDashboard(d[2], linkedDashboardProps);
+          // Delay the linked dashboard so a double-click (cluster zoom) does not open it twice
+          clearTimeout(clickTimer);
+          clickTimer = setTimeout(() => {
+            this.linkDashboard(d[2], linkedDashboardProps);
+          }, 250);
+        });
+        circle.on("dblclick", () => {
+          // Double-click on a cluster zooms the map to its member points; the
+          // zoomend handler re-clusters so the individual points show up
+          clearTimeout(clickTimer);
+          if (d._clusterLatLngs?.length) {
+            map.fitBounds(L.latLngBounds(d._clusterLatLngs), { padding: [40, 40] });
+          }
         });
         if (d._clusterCount) {
           const icon = L.divIcon({
@@ -192,6 +224,18 @@ export class MapUtilsService extends ApiService {
             iconSize: [0, 0],
           });
           this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+        } else {
+          // Show the initials of the first displayed field on the point itself, only when the
+          // circle is large enough for them to be readable
+          const initials = this.getInitials(d[2]);
+          if (initials && radius >= 12) {
+            const icon = L.divIcon({
+              className: '',
+              html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.6)">${initials}</span>`,
+              iconSize: [0, 0],
+            });
+            this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+          }
         }
         this.layerGroup.addLayer(circle);
       }
@@ -200,8 +244,7 @@ export class MapUtilsService extends ApiService {
     this.labelGroup.addTo(map);
   };
 
-  private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {
-    if (linkedDashboard) {
+  private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {    if (linkedDashboard) {
       const props = linkedDashboard;
       const url =
         window.location.href.substr(
@@ -213,11 +256,27 @@ export class MapUtilsService extends ApiService {
     }
   };
 
+  // First letter of up to two words of the value, uppercase ("" for non-string values)
+  private getInitials = (value: any): string => {
+    if (typeof value !== "string") return "";
+    return value
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join("")
+      .toUpperCase();
+  };
+
   private makePopup = (data: any, labels: Array<string>): string => {
     const me = this;
     let div = "";
     if (data._clusterCount) {
-      div += `<div><strong>${data._clusterCount} ${$localize`:@@mapClusteredPoints:puntos agrupados`}</strong></div>`;
+      // Clustered points show only the count: their fields come from different records
+      return (
+        `<div><strong>${data._clusterCount} ${$localize`:@@mapClusteredPoints:puntos agrupados`}</strong></div>` +
+        `<div class="popup-hint">${$localize`:@@mapClusterDoubleClick:Doble clic para expandir`}</div>`
+      );
     }
     for (let i = 2; i < 4; i++) {
       if (data[i] !== undefined) {
