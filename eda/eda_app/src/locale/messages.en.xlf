@@ -109,7 +109,7 @@
       </trans-unit>
       <trans-unit id="picUpdated">
         <source>Imagen Actualizada</source>
-        <target>Picture updated</target>
+        <target>Picture updated.</target>
       </trans-unit>
       <trans-unit id="UserCreated">
         <source>Usuario creado</source>
@@ -126,10 +126,6 @@
       <trans-unit id="UpdatedUser">
         <source>Usuario actualizado</source>
         <target>User updated</target>
-      </trans-unit>
-      <trans-unit id="PasswordsNotEqual">
-        <source>Las contraseñas no coinciden</source>
-        <target>Passwords do not match.</target>
       </trans-unit>
       <trans-unit id="fileNotPicture">
         <source>El archivo seleccionado no es una imagen</source>
@@ -980,7 +976,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="chartInfo17">
         <source>El velocímetro necesita uno o dos valores numéricos. En caso de disponer de dos valores el segundo se interpretará como límite</source>
-        <target>Gauge requires uno or two numeric values, if two values are provided second one is interpreted as a limit.</target>
+        <target>Gauge requires one or two numeric values, if two values are provided second one is interpreted as a limit.</target>
       </trans-unit>
       <trans-unit id="chartInfoHistogram">
         <source>Un histograma requiere una única columna de valores numericos de los que se calculará la frecuencia</source>
@@ -1008,7 +1004,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="cumsumAlertMessage1">
         <source>La suma acumulativa sólo se puede aplicar si se dispone de una única serie no numérica.</source>
-        <target>Cummulative sum can only be applied in one non-numeric series.</target>
+        <target>Cumulative sum can only be applied in one non-numeric series.</target>
       </trans-unit>
       <trans-unit id="cumsumAlertMessage2">
         <source>Puedes desactivar la función acumulativa en el campo de fecha o quitar una columna no numérica.</source>
@@ -1105,6 +1101,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="chartTypesKPIDeviation">
         <source>KPI Desviación</source>
         <target>KPI Deviation</target>
+      </trans-unit>
+      <trans-unit id="kpiDeviationVsLabel">
+        <source>Vs.</source>
+        <target>Vs.</target>
       </trans-unit>
       <trans-unit id="chartTypesTableAnalized">
         <source>Tabla DataQuality</source>
@@ -1239,7 +1239,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="dragFields">
         <source>Arrastre aquí los atributos que quiera ver en su panel</source>
-        <target>Drag here the attributes you want to see in your pannel.</target>
+        <target>Drag here the attributes you want to see in your panel.</target>
       </trans-unit>
       <trans-unit id="limitRowsInfo">
         <source>Establece un Top n para la consulta</source>
@@ -1885,7 +1885,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="IncorrectFile">
         <source>Archivo incorrecto, verifique que el formato del archivo sea json o geojson.</source>
-        <target>Invalid file, Check that the file format is JSON or GeoJSON.</target>
+        <target>Invalid file, check that the file format is JSON or GeoJSON.</target>
       </trans-unit>
       <trans-unit id="viewEdition">
         <source>Edición de la vista</source>
@@ -2756,7 +2756,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="DeleteUser">
         <source>Si, ¡Bórralo!</source>
-        <target>Yes, delete it.</target>
+        <target>Yes, delete it</target>
       </trans-unit>
       <trans-unit id="rowOptions">
         <source>OPCIONES DE LA FILA</source>
@@ -2988,7 +2988,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="filterTooltip">
         <source>Puedes añadir palabras separadas por comas, que se aplicarán como filtros de tipo LIKE a la hora de recuperar las tablas de tu base de datos</source>
-        <target>Could add words separated by commas, which will be applied as LIKE filters when retrieving the tables from your database.</target>
+        <target>You can add words separated by commas, which will be applied as LIKE filters when retrieving the tables from your database.</target>
       </trans-unit>
       <trans-unit id="histoGramDescTxt">
         <source>Número de</source>
@@ -3100,6 +3100,26 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="increaseKpiSize">
         <source>Incrementar el tamaño del KPI</source>
         <target>Increment KPI size</target>
+      </trans-unit>
+      <trans-unit id="kpiAuxTextSize">
+        <source>Tamaño de textos auxiliares</source>
+        <target>Auxiliary text size</target>
+      </trans-unit>
+      <trans-unit id="kpiDeltaTextSize">
+        <source>Tamaño de incremento/decremento</source>
+        <target>Increase/decrease size</target>
+      </trans-unit>
+      <trans-unit id="kpiImageSize">
+        <source>Tamaño de la imagen</source>
+        <target>Image size</target>
+      </trans-unit>
+      <trans-unit id="kpiValueSize">
+        <source>Tamaño del número</source>
+        <target>Number size</target>
+      </trans-unit>
+      <trans-unit id="kpiSufixSize">
+        <source>Tamaño del sufijo</source>
+        <target>Suffix size</target>
       </trans-unit>
       <trans-unit id="AllTagsFlat">
         <source>Todo</source>
@@ -3419,7 +3439,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="updateFileTitle">
         <source>Actualizar fichero de datos</source>
-        <target>Update data file.</target>
+        <target>Update data file</target>
       </trans-unit>
       <trans-unit id="updateFileDescription">
         <source> Sube un nuevo fichero para reemplazar los datos de esta fuente </source>
@@ -3551,7 +3571,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="selectField">
         <source>Selecciona un campo</source>
-        <target>Select a field.</target>
+        <target>Select a field</target>
       </trans-unit>
       <trans-unit id="linkMapColumnsDescription">
         <source>Conecte sus columnas de datos a la visualización geográfica</source>
@@ -3559,15 +3579,15 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="selectTable">
         <source>Selecciona una tabla</source>
-        <target>Select a table.</target>
+        <target>Select a table</target>
       </trans-unit>
       <trans-unit id="selectColumn">
         <source>Selecciona una columna</source>
-        <target>Select a column.</target>
+        <target>Select a column</target>
       </trans-unit>
       <trans-unit id="linkColumn">
         <source>Vincular columna</source>
-        <target>Link column.</target>
+        <target>Link column</target>
       </trans-unit>
       <trans-unit id="mapsAvailableDescription">
         <source>Mapas que están actualmente configurados y disponibles para su uso</source>
@@ -3787,11 +3807,11 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="RemovePredictionYes">
         <source>Sí, quitar</source>
-        <target>Yes, remove it.</target>
+        <target>Yes, remove it</target>
       </trans-unit>
       <trans-unit id="RemovePredictionNo">
         <source>No, mantener</source>
-        <target>No, keep it.</target>
+        <target>No, keep it</target>
       </trans-unit>
       <trans-unit id="chartLabelOption">
         <source>Muestra las etiquetas de cada segmento</source>
@@ -5623,6 +5643,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Grosor de línea</source>
         <target>Line thickness</target>
       </trans-unit>
+      <trans-unit id="kpiBarRadiusLabel">
+        <source>Bordes redondeados</source>
+        <target>Rounded corners</target>
+      </trans-unit>
       <trans-unit id="lineStyleLabel">
         <source>Tipo de línea</source>
         <target>Line type</target>
@@ -5682,6 +5706,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="colorLabelSeries">
         <source>Color de la serie</source>
         <target>Series color</target>
+      </trans-unit>
+      <trans-unit id="colorLabelTrendLine">
+        <source>Color de la línea de tendencia</source>
+        <target>Trend line color</target>
       </trans-unit>
       <trans-unit id="panelTitleOptions">
         <source>Opciones de visualización</source>

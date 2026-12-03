@@ -109,7 +109,7 @@
       </trans-unit>
       <trans-unit id="picUpdated">
         <source>Imagen Actualizada</source>
-        <target>Imagen Actualizada</target>
+        <target>Imagen Actualizada.</target>
       </trans-unit>
       <trans-unit id="UserCreated">
         <source>Usuario creado</source>
@@ -126,10 +126,6 @@
       <trans-unit id="UpdatedUser">
         <source>Usuario actualizado</source>
         <target>Usuario actualizado</target>
-      </trans-unit>
-      <trans-unit id="PasswordsNotEqual">
-        <source>Las contraseñas no coinciden</source>
-        <target>Las contraseñas no coinciden.</target>
       </trans-unit>
       <trans-unit id="fileNotPicture">
         <source>El archivo seleccionado no es una imagen</source>
@@ -1106,6 +1102,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>KPI Desviación</source>
         <target>KPI Desviación</target>
       </trans-unit>
+      <trans-unit id="kpiDeviationVsLabel">
+        <source>Vs.</source>
+        <target>Vs.</target>
+      </trans-unit>
       <trans-unit id="chartTypesTableAnalized">
         <source>Tabla DataQuality</source>
         <target>Tabla DataQuality</target>
@@ -1570,7 +1570,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="ConfirmDeleteModel">
         <source>Si, ¡Eliminalo!</source>
-        <target>Sí, elimínalo.</target>
+        <target>Sí, elimínalo</target>
       </trans-unit>
       <trans-unit id="DeleteSuccess">
         <source>Modelo eliminado correctamente.</source>
@@ -2756,7 +2756,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="DeleteUser">
         <source>Si, ¡Bórralo!</source>
-        <target>Sí, bórralo.</target>
+        <target>Sí, bórralo</target>
       </trans-unit>
       <trans-unit id="rowOptions">
         <source>OPCIONES DE LA FILA</source>
@@ -3101,6 +3101,26 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Incrementar el tamaño del KPI</source>
         <target>Incrementar el tamaño del KPI</target>
       </trans-unit>
+      <trans-unit id="kpiAuxTextSize">
+        <source>Tamaño de textos auxiliares</source>
+        <target>Tamaño de textos auxiliares</target>
+      </trans-unit>
+      <trans-unit id="kpiDeltaTextSize">
+        <source>Tamaño de incremento/decremento</source>
+        <target>Tamaño de incremento/decremento</target>
+      </trans-unit>
+      <trans-unit id="kpiImageSize">
+        <source>Tamaño de la imagen</source>
+        <target>Tamaño de la imagen</target>
+      </trans-unit>
+      <trans-unit id="kpiValueSize">
+        <source>Tamaño del número</source>
+        <target>Tamaño del número</target>
+      </trans-unit>
+      <trans-unit id="kpiSufixSize">
+        <source>Tamaño del sufijo</source>
+        <target>Tamaño del sufijo</target>
+      </trans-unit>
       <trans-unit id="AllTagsFlat">
         <source>Todo</source>
         <target>Todo</target>
@@ -3419,7 +3439,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="updateFileTitle">
         <source>Actualizar fichero de datos</source>
-        <target>Actualizar fichero de datos.</target>
+        <target>Actualizar fichero de datos</target>
       </trans-unit>
       <trans-unit id="updateFileDescription">
         <source> Sube un nuevo fichero para reemplazar los datos de esta fuente </source>
@@ -3551,7 +3571,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="selectField">
         <source>Selecciona un campo</source>
-        <target>Seleccione un campo.</target>
+        <target>Seleccione un campo</target>
       </trans-unit>
       <trans-unit id="linkMapColumnsDescription">
         <source>Conecte sus columnas de datos a la visualización geográfica</source>
@@ -3559,15 +3579,15 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="selectTable">
         <source>Selecciona una tabla</source>
-        <target>Seleccione una tabla.</target>
+        <target>Seleccione una tabla</target>
       </trans-unit>
       <trans-unit id="selectColumn">
         <source>Selecciona una columna</source>
-        <target>Seleccione una columna.</target>
+        <target>Seleccione una columna</target>
       </trans-unit>
       <trans-unit id="linkColumn">
         <source>Vincular columna</source>
-        <target>Vincular columna.</target>
+        <target>Vincular columna</target>
       </trans-unit>
       <trans-unit id="mapsAvailableDescription">
         <source>Mapas que están actualmente configurados y disponibles para su uso</source>
@@ -3787,11 +3807,11 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="RemovePredictionYes">
         <source>Sí, quitar</source>
-        <target>Sí, quitar.</target>
+        <target>Sí, quitar</target>
       </trans-unit>
       <trans-unit id="RemovePredictionNo">
         <source>No, mantener</source>
-        <target>No, mantener.</target>
+        <target>No, mantener</target>
       </trans-unit>
       <trans-unit id="chartLabelOption">
         <source>Muestra las etiquetas de cada segmento</source>
@@ -4379,7 +4399,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="ConfirmDeactivate">
         <source>Yes, deactivate it!</source>
-        <target>Sí, desactívalo.</target>
+        <target>Sí, desactívalo</target>
       </trans-unit>
       <trans-unit id="Cancel">
         <source>Cancelar</source>
@@ -5623,6 +5643,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Grosor de línea</source>
         <target>Grosor de línea</target>
       </trans-unit>
+      <trans-unit id="kpiBarRadiusLabel">
+        <source>Bordes redondeados</source>
+        <target>Bordes redondeados</target>
+      </trans-unit>
       <trans-unit id="lineStyleLabel">
         <source>Tipo de línea</source>
         <target>Tipo de línea</target>
@@ -5682,6 +5706,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="colorLabelSeries">
         <source>Color de la serie</source>
         <target>Color de la serie</target>
+      </trans-unit>
+      <trans-unit id="colorLabelTrendLine">
+        <source>Color de la línea de tendencia</source>
+        <target>Color de la línea de tendencia</target>
       </trans-unit>
       <trans-unit id="panelTitleOptions">
         <source>Opciones de visualización</source>
