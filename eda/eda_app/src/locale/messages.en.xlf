@@ -3258,8 +3258,8 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <target>Private edition disabled</target>
       </trans-unit>
       <trans-unit id="ChangeDefaultsColors">
-        <source>Color del los gráficos</source>
-        <target>Chart color</target>
+        <source>Paleta aplicada:</source>
+        <target>Applied palette:</target>
       </trans-unit>
       <trans-unit id="properties">
         <source>Propiedades</source>
@@ -4048,10 +4048,6 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="selectPalette">
         <source>-- Seleccione una paleta --</source>
         <target>-- Select a palette --</target>
-      </trans-unit>
-      <trans-unit id="ChangeDefaultsColors">
-        <source>Paleta aplicada:</source>
-        <target>Applied palette:</target>
       </trans-unit>
       <trans-unit id="noPalettePlaceholder">
         <source>Ninguna</source>
