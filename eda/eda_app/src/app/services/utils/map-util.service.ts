@@ -230,13 +230,13 @@ export class MapUtilsService extends ApiService {
           });
           this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
         } else {
-          // Show the initials of the first displayed field on the point itself, only when the
-          // circle is large enough for them to be readable
-          const initials = this.getInitials(d[2]);
-          if (initials && radius >= 12) {
+          // Overlay text on the point: initials when the first displayed field is text, its
+          // compact value otherwise; only when the circle is large enough to read it
+          const overlay = this.getPointLabel(d[2]);
+          if (overlay && radius >= 12) {
             const icon = L.divIcon({
               className: '',
-              html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${initials}</span>`,
+              html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
               iconSize: [0, 0],
             });
             this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
@@ -271,6 +271,21 @@ export class MapUtilsService extends ApiService {
       .map((w) => w.charAt(0))
       .join("")
       .toUpperCase();
+  };
+
+  // Overlay label for a point: initials when the value is text, its compact value otherwise
+  private getPointLabel = (value: any): string => {
+    if (typeof value === "string") return this.getInitials(value);
+    if (typeof value === "number") return this.formatCompactValue(value);
+    return "";
+  };
+
+  // Compact number for the point overlay (e.g. 1,2k / 3,4M), same decimal style as the GeoJSON popup
+  private formatCompactValue = (value: number): string => {
+    if (Math.abs(value) >= 1e9) return (value / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "B";
+    if (Math.abs(value) >= 1e6) return (value / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "M";
+    if (Math.abs(value) >= 1e3) return (value / 1e3).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "k";
+    return value.toLocaleString("de-DE", { maximumFractionDigits: 2 });
   };
 
   // Pick black or white text for maximum contrast against a hex background color
