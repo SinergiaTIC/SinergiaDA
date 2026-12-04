@@ -173,18 +173,18 @@ html {
   
 
 .custom .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.88) !important;
     font: 11px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
     pointer-events: auto;
     z-index: 1;
   }
 
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.88) !important;
     font: 12px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
     pointer-events: auto;
     z-index: 1;
