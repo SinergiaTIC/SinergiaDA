@@ -173,21 +173,29 @@ html {
   
 
 .custom .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.88) !important;
     font: 11px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
-    pointer-events: none;
+    pointer-events: auto;
     z-index: 1;
   }
 
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.88) !important;
     font: 12px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
-    pointer-events: none;
+    pointer-events: auto;
     z-index: 1;
+}
+
+/* Hint line (e.g. cluster double-click hint) rendered at the bottom of map popups */
+.leaflet-popup-content .popup-hint {
+    font-size: 9px;
+    text-align: right;
+    margin-top: 2px;
+    opacity: 0.85;
 }
 
 

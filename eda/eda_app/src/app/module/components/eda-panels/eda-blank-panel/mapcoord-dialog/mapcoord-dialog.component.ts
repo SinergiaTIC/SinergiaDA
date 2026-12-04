@@ -160,10 +160,10 @@ export class MapCoordDialogComponent implements OnInit, AfterViewChecked {
     if (!this.selectedPalette) return;
     const palette = this.selectedPalette.paleta;
     
-    // Apply first and last palette colors
+    // Apply the first and the last of the colors shown in the palette preview (8)
     this.assignedColors = [
-      {value: 'start', color: palette[palette.length - 1]},
-      {value: 'end', color: palette[0]}
+      {value: 'start', color: palette[0]},
+      {value: 'end', color: palette[Math.min(7, palette.length - 1)]}
     ];
 
     // Update map colors
