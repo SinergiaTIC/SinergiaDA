@@ -219,8 +219,8 @@ export class MapUtilsService extends ApiService {
     if (data._clusterCount) {
       div += `<div><strong>${data._clusterCount} ${$localize`:@@mapClusteredPoints:puntos agrupados`}</strong></div>`;
     }
-    for (let i = 2; i < 4; i++) {
-      if (data[i] !== undefined) {
+    for (let i = 2; i < labels.length; i++) {
+      if (data[i] !== undefined && data[i] !== null) {
         const label = labels[i] !== undefined ? labels[i] : `Field ${i-1}`;
         div += `<div> ${me._sanitizer.sanitize(
           SecurityContext.HTML,
