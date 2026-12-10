@@ -2,6 +2,7 @@ import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { EdaBlankPanelComponent } from '@eda/components/eda-panels/eda-blank-panel/eda-blank-panel.component';
 import { Column } from '@eda/models/model.index';
 import { TableUtils } from './tables-utils';
+import { applyPluginDataRequirements } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 import * as _ from 'lodash';
 
 export const PanelInteractionUtils = {
@@ -817,6 +818,8 @@ export const PanelInteractionUtils = {
 
       PanelInteractionUtils.notAllowedCharts(ebp, notAllowedCharts);
       PanelInteractionUtils.tooManyDataForCharts(ebp, tooManyDataForCharts);
+      // Visualization plugins declare their own data requirements.
+      applyPluginDataRequirements(ebp.chartTypes, dataDescription, ebp.chartData.length);
 
     }
   },

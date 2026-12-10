@@ -1,0 +1,66 @@
+import { Type } from '@angular/core';
+
+/**
+ * Runtime contract of a visualization plugin.
+ *
+ * The registry file (`visualization-plugin-registry.ts`) is auto-generated at
+ * build time from `plugin.meta.ts` files, so this interface only describes the
+ * shape produced by `buildOutput` in `scripts/plugin-types/visualization-plugins.js`.
+ *
+ * Component instance conventions expected by the core panel renderer:
+ * - `inject: VisualizationInject` is assigned before `ngOnInit`.
+ * - Optional `getConfig(): any` returns the config to persist; when absent the
+ *   core persists the last saved config instead.
+ * - Optional static `voidConfig(): any` builds the empty config for a new
+ *   panel; when absent the persisted config starts as `{}`.
+ * - Optional `onColorsChanged(): void` is called on palette/theme repaint.
+ * - Optional `onClick: EventEmitter<any>` is subscribed by the core when the
+ *   plugin opts in to click filters (`clickFilters: true`).
+ */
+export interface IVisualizationPlugin {
+    /** Persisted as `panel.content.chart` and used as the dispatch key. */
+    type: string;
+    label: string;
+    /** Optional translation tag, reserved for per-language labels. */
+    i18n?: string;
+    /** Material icon name shown in the chart-type selector. */
+    icon?: string;
+    /** Plain-text explanation shown when the data requirements are not met. */
+    description?: string;
+    /** Render family; 'chartjs' makes the panel re-render on font/size changes. */
+    family?: VisualizationFamily;
+    component: Type<any>;
+    /** Standalone dialog component; receives `controller` (EdaDialogController). */
+    configDialog?: Type<any>;
+    dataRequirements?: VisualizationDataRequirements;
+    /** Opt-in: clicks emitted by the component open the filter flow. */
+    clickFilters?: boolean;
+}
+
+export type VisualizationFamily = 'chartjs' | 'd3' | 'map' | 'other';
+
+/** Query-shape requirements evaluated against ChartUtilsService.describeData(). */
+export interface VisualizationDataRequirements {
+    minColumns?: number;
+    maxColumns?: number;
+    numericMin?: number;
+    numericMax?: number;
+    otherMin?: number;
+    dateMin?: number;
+    coordinateMin?: number;
+    /** Marks the type as "too many data" above this row count. */
+    maxRows?: number;
+}
+
+/** Payload the core hands to every visualization plugin component. */
+export interface VisualizationInject {
+    data: { labels: any[]; values: any[][] };
+    query: any[];
+    config: any;
+    chartType: string;
+    edaChart: string;
+    palette: string[];
+    styles: { fontFamily: string; fontSize: number; fontColor: string };
+    dimensions: { width: number; height: number };
+    linkedDashboardProps?: any;
+}
