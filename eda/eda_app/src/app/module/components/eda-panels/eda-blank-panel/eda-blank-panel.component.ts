@@ -24,7 +24,6 @@ import { TableConfig } from './panel-charts/chart-configuration-models/table-con
 import { ChartConfig } from './panel-charts/chart-configuration-models/chart-config';
 import { ChartJsConfig } from './panel-charts/chart-configuration-models/chart-js-config';
 import { KpiConfig } from './panel-charts/chart-configuration-models/kpi-config';
-import { KpiDeviationConfig } from './panel-charts/chart-configuration-models/kpi-deviation-config';
 import { DynamicTextConfig } from './panel-charts/chart-configuration-models/dynamicText-config';
 import { LinkedDashboardProps } from '@eda/components/eda-panels/eda-blank-panel/link-dashboards/link-dashboard-props';
 // Eda Services
@@ -426,7 +425,12 @@ export class EdaBlankPanelComponent implements OnInit, AfterViewChecked {
 
             if (modeSQL || queryMode == 'SQL') {
                 this.currentSQLQuery = contentQuery.query.SQLexpression;
-                this.sqlOriginTable = this.sqlOriginTables.find(t => t.value === contentQuery.query.fields[0].table_id);
+                // SQL panels can be saved with an empty fields array; only resolve
+                // the origin table when a first field actually exists. Otherwise the
+                // thrown error aborts ngOnInit and leaves the panel without data
+                // and without its context menu.
+                const firstField = contentQuery.query.fields?.[0];
+                this.sqlOriginTable = firstField ? this.sqlOriginTables.find(t => t.value === firstField.table_id) : undefined;
                 this.cdr.detectChanges();
             }
             this.loadChartsData(this.panel.content);
@@ -599,7 +603,7 @@ public tableNodeExpand(event: any): void {
     private refreshKpiResizeControls(): void {
         if (KPI_CONFIG.USE_EDALITICS_SIZE_LOGIC) return;
         const chartType = this.panelChartConfig?.chartType;
-        if (!chartType?.startsWith('kpi') || chartType === 'kpideviation') return;
+        if (!chartType?.startsWith('kpi')) return;
         const instance = this.panelChart?.componentRef?.instance;
         if (!instance?.inject) return;
         const desired = this.isEditable() && !this.isPanelLocked();
@@ -1314,9 +1318,10 @@ public tableNodeExpand(event: any): void {
      * @param column 
      * @param isFilter is filter column or normal column
      */
-    public openColumnDialog(column: Column, isFilter?: boolean): void {
+    public openColumnDialog(column: Column, isFilter?: boolean, fromDuplication?: boolean): void {
 
         this.disableBtnSave();
+        this.duplicatingColumnInProgress = !!fromDuplication;
 
         if (column.table_id !== this.rootTable?.table_name) {
             column.joins = (column.joins||[]).length == 0 ? this.nodeJoins[this.nodeJoins.length-1] : column.joins;
@@ -1330,7 +1335,8 @@ public tableNodeExpand(event: any): void {
             table: this.findTable(column.table_id)?.display_name?.default,
             filters: this.selectedFilters,
             connectionProperties: this.connectionProperties,
-            chartSubType: this.graficos?.edaChart || ''
+            chartSubType: this.graficos?.edaChart || '',
+            isDuplicatedColumn: this.duplicatingColumnInProgress
         };
 
         if (!isFilter) {
@@ -1340,7 +1346,8 @@ public tableNodeExpand(event: any): void {
                     if (response.duplicated) {
                         this.currentQuery.push(response.column);
                         this.configController = undefined;
-                        setTimeout(() => this.openColumnDialog(response.column), 100);
+                        this.duplicatingColumnInProgress = true;
+                        setTimeout(() => this.openColumnDialog(response.column, false, true), 100);
                     } else if (response.length > 0) {
                         for (const f of response) {
                             if (_.isNil(this.selectedFilters.find(o => o.filter_id === f.filter_id))) {
@@ -1518,6 +1525,7 @@ public tableNodeExpand(event: any): void {
     
     /* General page functions */
     public disableBtnSave = () => this.display_v.btnSave = true;
+    public duplicatingColumnInProgress: boolean = false;
 
     public ableBtnSave = () => this.display_v.btnSave = false;
 
@@ -1611,7 +1619,7 @@ public tableNodeExpand(event: any): void {
                 properties.chartDataset[0].data = this.graficos.assignedColors.map(element => element.value)
             }
         
-                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines };
+                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, paletteName: this.graficos['paletteName'], chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines };
                 const layout =
                     new ChartConfig(new ChartJsConfig(this.graficos.chartColors, this.graficos.chartType,
                     this.graficos.addTrend, this.graficos.addComparative, this.graficos.showLabels,
@@ -1622,6 +1630,7 @@ public tableNodeExpand(event: any): void {
                 (layout.getConfig() as any)['showUniqueColors'] = this.graficos.showUniqueColors ?? false;
                 (layout.getConfig() as any)['uniqueBarColors'] = this.graficos.uniqueBarColors ?? [];
                 (layout.getConfig() as any)['showGridLines'] = this.graficos.showGridLines ?? true;
+                (layout.getConfig() as any)['paletteName'] = this.graficos['paletteName'];
                 this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, layout);
             }
             //not saved alert message
@@ -1654,12 +1663,14 @@ public tableNodeExpand(event: any): void {
         zoom: number,
         coordinates: Array<Array<number>>,
         assignedColors: any[],
+        paletteName?: string,
         color?: string
     }): void {
         if (!_.isEqual(event, EdaDialogCloseEvent.NONE)) {
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config,
                 assignedColors: response.assignedColors,
+                paletteName: response.paletteName,
                 color: response.color, // legacy
                 logarithmicScale: response.logarithmicScale,
                 legendPosition: response.legendPosition,
@@ -1676,8 +1687,9 @@ public tableNodeExpand(event: any): void {
         this.mapController = undefined;
     }
         
-    public onCloseMapCoordProperties(event, response: { 
+    public onCloseMapCoordProperties(event, response: {
         assignedColors: any[],
+        paletteName?: string,
         initialColor?: string,  // For legacy compatibility.
         finalColor?: string,    // For legacy compatibility.
         logarithmicScale: boolean, 
@@ -1688,7 +1700,8 @@ public tableNodeExpand(event: any): void {
         if (!_.isEqual(event, EdaDialogCloseEvent.NONE)) {
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config,
-                assignedColors: response.assignedColors, 
+                assignedColors: response.assignedColors,
+                paletteName: response.paletteName,
                 logarithmicScale: response.logarithmicScale,
                 draggable: response.draggable,
                 zoom: response.zoom,
@@ -1716,7 +1729,7 @@ public tableNodeExpand(event: any): void {
                     e.color = response.colors[indexColor]
                 }
             });
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1737,7 +1750,7 @@ public tableNodeExpand(event: any): void {
                     e.color = response.colors[indexColor]
                 }
             });
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1762,7 +1775,8 @@ public tableNodeExpand(event: any): void {
             // Do not overwrite the entire config; only update what is necessary.
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config, // Keep the existing config.
-                assignedColors: response.assignedColors // Add assignedColors
+                assignedColors: response.assignedColors, // Add assignedColors
+                paletteName: response.paletteName
             };
             
             const config = new ChartConfig(this.panel.content.query.output.config);
@@ -1785,7 +1799,7 @@ public tableNodeExpand(event: any): void {
                 }
             });
             
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1806,7 +1820,7 @@ public tableNodeExpand(event: any): void {
                 }
             });
 
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
 
@@ -1845,7 +1859,8 @@ public tableNodeExpand(event: any): void {
                 // We assign the new colors to the config.
                 this.panel.content.query.output.config = {
                     colors: response.colors,
-                    assignedColors: chartInstance.assignedColors
+                    assignedColors: chartInstance.assignedColors,
+                    paletteName: response.paletteName
                 };
     
                 const config = new ChartConfig(this.panel.content.query.output.config);
@@ -1875,7 +1890,7 @@ public tableNodeExpand(event: any): void {
                             e.color = response.colors[indexColor]
                         }
                     });
-                    this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+                    this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
                     const config = new ChartConfig(this.panel.content.query.output.config);
                     this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
 
@@ -1925,15 +1940,27 @@ public tableNodeExpand(event: any): void {
                 backgroundColor: response.backgroundColor || '',
                 kpiColor: response.kpiColor || '',
                 prefixImage: response.prefixImage || '',
-                modifiedFontPoints: response.modifiedFontPoints || 0,
+                sufix: response.sufix || '',
+                valueFontScale: response.valueFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                auxFontScale: response.auxFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                deltaFontScale: response.deltaFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                sufixFontScale: response.sufixFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                imageScale: response.imageScale ?? KPI_CONFIG.IMAGE_DEFAULT_SCALE,
                 alertLimits: response.alerts || [],
+                roundedBars: response.roundedBars ?? true,
             };
-            const config = new ChartConfig(new KpiDeviationConfig({
+            const config = new ChartConfig(new KpiConfig({
                 backgroundColor: response.backgroundColor || '',
                 kpiColor: response.kpiColor || '',
                 prefixImage: response.prefixImage || '',
-                modifiedFontPoints: response.modifiedFontPoints || 0,
+                sufix: response.sufix || '',
+                valueFontScale: response.valueFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                auxFontScale: response.auxFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                deltaFontScale: response.deltaFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                sufixFontScale: response.sufixFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                imageScale: response.imageScale ?? KPI_CONFIG.IMAGE_DEFAULT_SCALE,
                 alertLimits: response.alerts || [],
+                roundedBars: response.roundedBars ?? true,
             }));
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, 'kpideviation', 'kpideviation', config);
             this.dashboardService.setNotSaved(true);
@@ -1949,6 +1976,8 @@ public tableNodeExpand(event: any): void {
             alertLimits: response.alerts,
             sufix: response.sufix,
             modifiedFontPoints: response.modifiedFontPoints || 0,
+            auxFontScale: response.auxFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+            deltaFontScale: response.deltaFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
             fontScale: response.fontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
             imageScale: response.imageScale ?? KPI_CONFIG.IMAGE_DEFAULT_SCALE,
             valueFontScale: response.valueFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
@@ -1956,6 +1985,7 @@ public tableNodeExpand(event: any): void {
             backgroundColor: response.backgroundColor || '',
             kpiColor: response.kpiColor || '',
             prefixImage: response.prefixImage || '',
+            roundedBars: response.roundedBars ?? true,
         };
 
         let layout: any;
@@ -1997,6 +2027,8 @@ public tableNodeExpand(event: any): void {
                 edaChart: layout,
                 assignedColors: response.assignedColors,
                 modifiedFontPoints: response.modifiedFontPoints || 0,
+                auxFontScale: response.auxFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
+                deltaFontScale: response.deltaFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
                 fontScale: response.fontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
                 imageScale: response.imageScale ?? KPI_CONFIG.IMAGE_DEFAULT_SCALE,
                 valueFontScale: response.valueFontScale ?? KPI_CONFIG.DEFAULT_FONT_SCALE,
@@ -2004,6 +2036,7 @@ public tableNodeExpand(event: any): void {
                 backgroundColor: response.backgroundColor || '',
                 kpiColor: response.kpiColor || '',
                 prefixImage: response.prefixImage || '',
+                roundedBars: response.roundedBars ?? true,
             })
         );
 
