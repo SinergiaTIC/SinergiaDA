@@ -107,12 +107,12 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
         
         this.styleProviderService.panelFontFamily.subscribe(family => {
             this.fontFamily = family;
-            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line', 'area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType)?.family === 'chartjs')) this.ngOnChanges(null);
+            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line', 'area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType))) this.ngOnChanges(null);
         });
 
         this.styleProviderService.panelFontSize.subscribe(size => {
             this.fontSize = size;
-            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line','area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType)?.family === 'chartjs')) this.ngOnChanges(null);
+            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line','area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType))) this.ngOnChanges(null);
         });
     }
 
@@ -1859,9 +1859,10 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
                 else if (['geoJsonMap', 'coordinatesMap'].includes(this.props.chartType)) {
                     this.updateMapColors();
                 }
-                // Visualization plugins own their repaint behavior
+                // Visualization plugins re-render with a fresh inject payload (palette,
+                // dimensions and styles may all have changed), like the core D3 charts.
                 else if (getVisualizationPlugin(this.props.chartType)) {
-                    this.componentRef?.instance?.onColorsChanged?.();
+                    this.renderVisualizationPlugin(getVisualizationPlugin(this.props.chartType));
                 }
             } catch (err) {
                 console.error('Error en updateComponent:', err);

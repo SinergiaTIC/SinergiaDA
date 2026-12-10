@@ -13,9 +13,11 @@ import { Type } from '@angular/core';
  *   core persists the last saved config instead.
  * - Optional static `voidConfig(): any` builds the empty config for a new
  *   panel; when absent the persisted config starts as `{}`.
- * - Optional `onColorsChanged(): void` is called on palette/theme repaint.
  * - Optional `onClick: EventEmitter<any>` is subscribed by the core when the
  *   plugin opts in to click filters (`clickFilters: true`).
+ * - Palette, styles and size changes make the core re-render the plugin with a
+ *   fresh inject payload (same behavior as the core D3 charts); the component
+ *   does not need a per-change hook.
  */
 export interface IVisualizationPlugin {
     /** Persisted as `panel.content.chart` and used as the dispatch key. */
