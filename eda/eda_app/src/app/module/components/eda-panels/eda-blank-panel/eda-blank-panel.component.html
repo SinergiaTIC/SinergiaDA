@@ -326,14 +326,19 @@
                 @if(userSelectedTable){
                   <div class="border-b p-3 pt-0">
                     <div class="flex items-center justify-between mb-2">
-                      <h3
-                        class="text-lg font-bold"
-                        i18n="@@atributosH4"
-                        i18n-title="@@atributsTitle"
-                        title="Atributos de una entidad. Arrastre los atrubutos a la selección o los filtros para consultarlos. Haciendo click sobre el atributo se accede a sus propiedaes"
-                      >
-                        Atributos
-                      </h3>
+                      <div class="flex flex-col min-w-0">
+                        <h3
+                          class="text-lg font-bold"
+                          i18n="@@atributosH4"
+                          i18n-title="@@atributsTitle"
+                          title="Atributos de una entidad. Arrastre los atrubutos a la selección o los filtros para consultarlos. Haciendo click sobre el atributo se accede a sus propiedaes"
+                        >
+                          Atributos
+                        </h3>
+                        <span class="text-sm text-muted-foreground truncate" [title]="getUserSelectedTable()?.display_name?.default">
+                          {{getUserSelectedTable()?.display_name?.default}}
+                        </span>
+                      </div>
 
                       @if (showHiddenFieldsButton && (!showHiddenFieldsButtonAdminOnly || userService.isAdmin)) {
                         <span
