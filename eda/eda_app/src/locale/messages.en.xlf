@@ -2452,6 +2452,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>puntos agrupados</source>
         <target>clustered points</target>
       </trans-unit>
+      <trans-unit id="mapClusterDoubleClick">
+        <source>Doble clic para expandir</source>
+        <target>Double click to expand</target>
+      </trans-unit>
 
       <!-- SECTION: ALERTAS Y NOTIFICACIONES (EMAIL/KPI) -->
 
