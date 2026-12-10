@@ -316,6 +316,9 @@ export class MySqlBuilderService extends QueryBuilderService {
             (f: any) => f.table_id === col.table_id && f.column_name === col.column_name
           );
           if (matchingField) {
+            if (matchingField.rangesOrderExpression && matchingField.rangesOrderExpression !== undefined && col.ordenation_type !== 'No') {
+              return `${matchingField.rangesOrderExpression} ${col.ordenation_type}`;
+            }
             return `\`${matchingField.display_name}\` ${col.ordenation_type}`;
           } else {
             return `\`${col.table_id}\`.\`${col.column_name}\` ${col.ordenation_type}`;
@@ -325,6 +328,9 @@ export class MySqlBuilderService extends QueryBuilderService {
       orderColumns = this.queryTODO.fields
         .map((col: any) => {
           if (col.ordenation_type !== 'No' && col.ordenation_type !== undefined) {
+            if (col.rangesOrderExpression && col.rangesOrderExpression !== undefined) {
+              return `${col.rangesOrderExpression} ${col.ordenation_type}`;
+            }
             return `\`${col.display_name}\` ${col.ordenation_type}`;
           }
           return false;
@@ -351,8 +357,23 @@ export class MySqlBuilderService extends QueryBuilderService {
       }
     }
 
+    myQuery = this.queryAddedRange(this.queryTODO.fields, myQuery);
+
     return myQuery;
   };
+
+  public queryAddedRange(fields: any[], myQuery: string): string {
+    if (fields.find(field => field.ranges?.length > 0)) {
+      if (fields.find(field => field.aggregation_type === 'count_distinct' || field.aggregation_type === 'sum' || field.aggregation_type === 'count')) {
+        const fieldRango = fields.find(field => field.ranges?.length > 0);
+        if (fieldRango?.withRanges && fieldRango?.orderRanges) {
+          myQuery = fieldRango.withRanges + myQuery + fieldRango.orderRanges;
+          return myQuery;
+        }
+      }
+    }
+    return myQuery;
+  }
 
   public getFilters(filters, destLongitud, pTable): any {
 
@@ -544,7 +565,12 @@ export class MySqlBuilderService extends QueryBuilderService {
       const filterTableName = filter_table?.split('.')[0];
 
       // false (default) -> compare against the raw selected values | true (alternative) -> compare against the internal codes
-      const codesOrElements = useCodeForFilters ? filter_codes : filter_elements;
+      // Use internal codes only for value-list filters with a configured ID column and valid codes.
+      // Otherwise use the selected values to avoid comparisons against stale or null codes.
+      const codesHaveNull = Array.isArray(filter_codes) && filter_codes.some((fc: any) => Array.isArray(fc?.value1) && fc.value1.some((v: any) => v == null || v === 'null'));
+      const codesOrElements = (useCodeForFilters && valueListSource?.target_id_column && Array.isArray(filter_codes) && filter_codes.length > 0 && !codesHaveNull)
+        ? filter_codes
+        : filter_elements;
 
       ////////////////////////////////////////////////// filter_type //////////////////////////////////////////////////
       let filter_type_value = '';
@@ -1079,7 +1105,9 @@ export class MySqlBuilderService extends QueryBuilderService {
       // Some queries (e.g. autocomplete suggestions) only send display values in filter_elements, so fall back to them
       // when filter_codes is missing/empty instead of crashing on filterValues[0].
       const hasFilterCodes = Array.isArray(filterObject.filter_codes) && filterObject.filter_codes.length > 0;
-      const filterValues = (this.useValueListCodeForFilters() && hasFilterCodes)
+      const hasValueListCodeColumn = !!filterObject.valueListSource?.target_id_column;
+      const codesHaveNull = hasFilterCodes && filterObject.filter_codes.some((fc: any) => Array.isArray(fc?.value1) && fc.value1.some((v: any) => v == null || v === 'null'));
+      const filterValues = (this.useValueListCodeForFilters() && hasFilterCodes && hasValueListCodeColumn && !codesHaveNull)
         ? filterObject.filter_codes
         : filterObject.filter_elements;
 
@@ -1093,6 +1121,10 @@ export class MySqlBuilderService extends QueryBuilderService {
             filterObject.filter_type = 'not like'
             return `${colname}  ${filterObject.filter_type} '%${filterValues[0].value1}%' `;
           }
+          if (colType === 'date') {
+            const dateFilter = this.dateFilterToString(filterObject, colname, colType);
+            if (dateFilter !== undefined) return dateFilter;
+          }
           return `${colname}  ${filterObject.filter_type} ${this.processFilter(filterValues[0].value1, colType)} `;
           // in values
         case 1:
@@ -1100,6 +1132,10 @@ export class MySqlBuilderService extends QueryBuilderService {
           if(valueListSource !== undefined && this.queryTODO.queryMode === 'SQL') {
             return `${colname}  ${filterObject.filter_type} (${this.processFilterValueList(filterObject)}) `;
           } else {
+            if (colType === 'date') {
+              const dateFilter = this.dateFilterToString(filterObject, colname, colType);
+              if (dateFilter !== undefined) return dateFilter;
+            }
             return `${colname}  ${filterObject.filter_type} (${this.processFilter(filterValues[0].value1, colType)}) `;
           }
         case 2:
@@ -1153,11 +1189,7 @@ export class MySqlBuilderService extends QueryBuilderService {
 
     }else{
       if(column.column_type == 'numeric'){
-        if(column.aggregation_type === 'count_distinct') {
-          colname = `CAST( count( distinct (${column.SQLexpression})) as decimal(32,${column.minimumFractionDigits}))`;
-        } else {
-          colname = `CAST( ${column.aggregation_type}(${column.SQLexpression}) as decimal(32,${column.minimumFractionDigits}))`;
-        }
+        colname = `CAST( ${column.SQLexpression} as decimal(32,${column.minimumFractionDigits}))`;
       }else{
         colname = `  ${column.SQLexpression}  `;
       }
@@ -1239,7 +1271,11 @@ public getHavingColname(column: any){
     }
   }else{
     if(column.column_type == 'numeric'){
-      colname = `CAST( ${column.SQLexpression} as decimal(32,${column.minimumFractionDigits}))`;
+      if(column.aggregation_type === 'count_distinct') {
+        colname = `CAST( count( distinct (${column.SQLexpression})) as decimal(32,${column.minimumFractionDigits}))`;
+      } else {
+        colname = `CAST( ${column.aggregation_type}(${column.SQLexpression}) as decimal(32,${column.minimumFractionDigits}))`;
+      }
     }else{
       colname = `  ${column.SQLexpression}  `;
     }
@@ -1274,9 +1310,17 @@ public getHavingColname(column: any){
           filterObject.filter_type = 'not like'
           return `${colname}  ${filterObject.filter_type} '%${filterObject.filter_elements[0].value1}%' `;
         }   
+        if (colType === 'date') {
+          const dateFilter = this.dateFilterToString(filterObject, colname, colType);
+          if (dateFilter !== undefined) return dateFilter;
+        }
         return `${colname}  ${filterObject.filter_type} ${this.processFilter(filterObject.filter_elements[0].value1, colType)} `;
       case 1:
         if (filterObject.filter_type === 'not_in') { filterObject.filter_type = 'not in' }
+        if (colType === 'date') {
+          const dateFilter = this.dateFilterToString(filterObject, colname, colType);
+          if (dateFilter !== undefined) return dateFilter;
+        }
         return `${colname}  ${filterObject.filter_type} (${this.processFilter(filterObject.filter_elements[0].value1, colType)}) `;
       case 2:
         if (filterObject.filter_type === 'not_between') { filterObject.filter_type = 'not between' }
@@ -1395,9 +1439,12 @@ public getHavingColname(column: any){
     const colsInFilters = [];
 
     filters.forEach((filter, i) => {
-      let col = filter.type === 'in' ?
-        filter.string.slice(filter.string.indexOf('.') + 1, filter.string.indexOf(' in ')).replace(/`/g, '') :
-        filter.string.slice(filter.string.indexOf('.') + 1, filter.string.indexOf('between')).replace(/`/g, '');
+      // Prefer the column name carried by the formatted filter; fall back to parsing the SQL fragment.
+      let col = filter.col;
+      if (!col) {
+        const m = (filter.string || '').match(/`[^`]+`\s*\.\s*`([^`]+)`/);
+        if (m) col = m[1];
+      }
       colsInFilters.push({ col: col, index: i });
     });
 
