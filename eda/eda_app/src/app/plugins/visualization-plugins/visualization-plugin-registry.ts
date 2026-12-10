@@ -3,8 +3,19 @@
 // visualization-plugins with its plugin.meta.ts and component, then re-run
 // `npm start` / `npm run build:prod`.
 import { IVisualizationPlugin } from './visualization-plugin.interface';
-
-
+import { CalendarComponent } from './calendar/calendar.component';
+import { CalendarDialogComponent } from './calendar/calendar-dialog.component';
 export const VISUALIZATION_PLUGINS: IVisualizationPlugin[] = [
-
+    {
+        type: 'calendar',
+        label: 'Calendario',
+        i18n: '',
+        icon: 'calendar_month',
+        description: 'El calendario necesita una fecha agregada por día y un valor numérico',
+        family: 'd3',
+        dataRequirements: {"minColumns":2,"maxColumns":2,"dateMin":1,"numericMin":1},
+        clickFilters: false,
+        component: CalendarComponent,
+        configDialog: CalendarDialogComponent,
+    },
 ];

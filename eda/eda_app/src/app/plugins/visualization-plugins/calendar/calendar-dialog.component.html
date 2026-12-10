@@ -1,0 +1,253 @@
+<eda-dialog2 [header]="title" width="80vw" height="90vh" [overflow]="'hidden'" (apply)="apply()" (close)="close()">
+  <div content class="flex flex-col md:flex-row flex-1 overflow-hidden h-full">
+
+    <!-- Preview -->
+    <div class="flex-1 flex items-center h-[77vh] justify-center border-b md:border-b-0 md:border-r bg-slate-100 min-h-0 min-w-0 overflow-hidden" style="padding: 1.5rem;">
+      <div data-eda-panel-root class="relative border border-slate-300 shadow-md overflow-hidden flex flex-col" style="width: 100%; height: 100%;">
+        <div class="flex-1 min-h-0 relative">
+          <calendar-viz [inject]="previewInject" class="absolute inset-0 h-full w-full"></calendar-viz>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="flex-1 flex flex-col h-[77vh] overflow-auto">
+      <div class="flex-1 overflow-y-auto px-6 pt-4 pb-6">
+        <div class="kpi-options-shell">
+          <div class="kpi-options-shell__header">
+            <h5 class="kpi-options-title" i18n="@@calendarDialogTitle">Propiedades del calendario</h5>
+          </div>
+          <div class="kpi-config-panel">
+
+            <!-- Colores -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.colors">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('colors')"
+                (keydown.enter)="toggleSection('colors')"
+                (keydown.space)="toggleSection('colors')">
+                <h6 class="custom-border-b1" i18n="@@calendarColorsSection">Colores</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.colors ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                  <button type="button" class="kpi-section-reset"
+                    (click)="$event.stopPropagation(); resetColorsSection()" i18n="@@resetSectionButton">Restaurar</button>
+                </div>
+              </div>
+              @if (expanded.colors) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@calendarPalette">Paleta</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.palette" (ngModelChange)="form.palette = $event; onPaletteSelected()"
+                        [options]="paletteOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarMinColor">Color del valor mínimo</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.startColor" (ngModelChange)="onColorChanged()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.startColor" (onChange)="onColorChanged()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarMaxColor">Color del valor máximo</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.endColor" (ngModelChange)="onColorChanged()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.endColor" (onChange)="onColorChanged()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarEmptyColor">Color de los días sin datos</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.emptyColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.emptyColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarBackgroundColor">Color de fondo</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.backgroundColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.backgroundColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Diseño -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.layout">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('layout')"
+                (keydown.enter)="toggleSection('layout')"
+                (keydown.space)="toggleSection('layout')">
+                <h6 class="custom-border-b1" i18n="@@calendarLayoutSection">Diseño</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.layout ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.layout) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@calendarYearLayout">Disposición de los años</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.yearLayout" (ngModelChange)="form.yearLayout = $event; syncPreview()"
+                        [options]="yearLayoutOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarCellSize">Tamaño de celda (vacío = auto)</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="0" max="80" [(ngModel)]="form.cellSize" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarGap">Hueco entre celdas</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="0" max="10" [(ngModel)]="form.gap" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarRounding">Redondeo de celda</span>
+                    <span class="chart-color-controls">
+                      <input type="range" min="0" max="100" [ngModel]="bandPercent" (ngModelChange)="bandPercent = $event" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarMonthGap">Separar los meses</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.monthGap" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarCircle">Celdas circulares</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.radius" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarWeekStart">Inicio de semana</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.weekStart" (ngModelChange)="form.weekStart = $event; syncPreview()"
+                        [options]="weekStartOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Etiquetas -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.labels">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('labels')"
+                (keydown.enter)="toggleSection('labels')"
+                (keydown.space)="toggleSection('labels')">
+                <h6 class="custom-border-b1" i18n="@@calendarLabelsSection">Etiquetas</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.labels ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.labels) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@calendarShowWeekday">Etiqueta de día de la semana</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showWeekday" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarShowMonth">Etiqueta de mes</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showMonth" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarShowDayNumber">Número de día en la celda</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showDayNumber" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarYearLabelSize">Tamaño de las etiquetas de año</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="6" max="24" [(ngModel)]="form.yearLabelSize" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarMonthLabelSize">Tamaño de las etiquetas de mes</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="6" max="24" [(ngModel)]="form.monthLabelSize" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarWeekdayLabelSize">Tamaño de las etiquetas de día de la semana</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="6" max="24" [(ngModel)]="form.weekdayLabelSize" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarLabelColor">Color de las etiquetas</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.labelColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.labelColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Escala y leyenda -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.scale">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('scale')"
+                (keydown.enter)="toggleSection('scale')"
+                (keydown.space)="toggleSection('scale')">
+                <h6 class="custom-border-b1" i18n="@@calendarScaleSection">Escala y leyenda</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.scale ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.scale) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@calendarShowLegend">Mostrar leyenda</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showLegend" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarLogScale">Escala logarítmica</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.logScale" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarDecimals">Decimales del valor</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="0" max="4" [(ngModel)]="form.decimals" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</eda-dialog2>
