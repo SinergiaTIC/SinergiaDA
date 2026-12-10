@@ -294,6 +294,7 @@ export class FilterDialogComponent {
             if ( !_.isEqual(filter.value, 'between') ) {
                 this.filterValue = {};
             }
+
             if(['in', 'not_in', 'not_null', 'not_null_nor_empty', 'null_or_empty'].includes(filter.value)) {
                 this.whereHavingSwitch({
                     label: 'WHERE',
