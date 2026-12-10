@@ -1318,9 +1318,10 @@ public tableNodeExpand(event: any): void {
      * @param column 
      * @param isFilter is filter column or normal column
      */
-    public openColumnDialog(column: Column, isFilter?: boolean): void {
+    public openColumnDialog(column: Column, isFilter?: boolean, fromDuplication?: boolean): void {
 
         this.disableBtnSave();
+        this.duplicatingColumnInProgress = !!fromDuplication;
 
         if (column.table_id !== this.rootTable?.table_name) {
             column.joins = (column.joins||[]).length == 0 ? this.nodeJoins[this.nodeJoins.length-1] : column.joins;
@@ -1334,7 +1335,8 @@ public tableNodeExpand(event: any): void {
             table: this.findTable(column.table_id)?.display_name?.default,
             filters: this.selectedFilters,
             connectionProperties: this.connectionProperties,
-            chartSubType: this.graficos?.edaChart || ''
+            chartSubType: this.graficos?.edaChart || '',
+            isDuplicatedColumn: this.duplicatingColumnInProgress
         };
 
         if (!isFilter) {
@@ -1344,7 +1346,8 @@ public tableNodeExpand(event: any): void {
                     if (response.duplicated) {
                         this.currentQuery.push(response.column);
                         this.configController = undefined;
-                        setTimeout(() => this.openColumnDialog(response.column), 100);
+                        this.duplicatingColumnInProgress = true;
+                        setTimeout(() => this.openColumnDialog(response.column, false, true), 100);
                     } else if (response.length > 0) {
                         for (const f of response) {
                             if (_.isNil(this.selectedFilters.find(o => o.filter_id === f.filter_id))) {
@@ -1530,6 +1533,7 @@ public tableNodeExpand(event: any): void {
     
     /* General page functions */
     public disableBtnSave = () => this.display_v.btnSave = true;
+    public duplicatingColumnInProgress: boolean = false;
 
     public ableBtnSave = () => this.display_v.btnSave = false;
 
@@ -1623,7 +1627,7 @@ public tableNodeExpand(event: any): void {
                 properties.chartDataset[0].data = this.graficos.assignedColors.map(element => element.value)
             }
         
-                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines };
+                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, paletteName: this.graficos['paletteName'], chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines };
                 const layout =
                     new ChartConfig(new ChartJsConfig(this.graficos.chartColors, this.graficos.chartType,
                     this.graficos.addTrend, this.graficos.addComparative, this.graficos.showLabels,
@@ -1634,6 +1638,7 @@ public tableNodeExpand(event: any): void {
                 (layout.getConfig() as any)['showUniqueColors'] = this.graficos.showUniqueColors ?? false;
                 (layout.getConfig() as any)['uniqueBarColors'] = this.graficos.uniqueBarColors ?? [];
                 (layout.getConfig() as any)['showGridLines'] = this.graficos.showGridLines ?? true;
+                (layout.getConfig() as any)['paletteName'] = this.graficos['paletteName'];
                 this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, layout);
             }
             //not saved alert message
@@ -1666,12 +1671,14 @@ public tableNodeExpand(event: any): void {
         zoom: number,
         coordinates: Array<Array<number>>,
         assignedColors: any[],
+        paletteName?: string,
         color?: string
     }): void {
         if (!_.isEqual(event, EdaDialogCloseEvent.NONE)) {
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config,
                 assignedColors: response.assignedColors,
+                paletteName: response.paletteName,
                 color: response.color, // legacy
                 logarithmicScale: response.logarithmicScale,
                 legendPosition: response.legendPosition,
@@ -1688,8 +1695,9 @@ public tableNodeExpand(event: any): void {
         this.mapController = undefined;
     }
         
-    public onCloseMapCoordProperties(event, response: { 
+    public onCloseMapCoordProperties(event, response: {
         assignedColors: any[],
+        paletteName?: string,
         initialColor?: string,  // For legacy compatibility.
         finalColor?: string,    // For legacy compatibility.
         logarithmicScale: boolean, 
@@ -1700,7 +1708,8 @@ public tableNodeExpand(event: any): void {
         if (!_.isEqual(event, EdaDialogCloseEvent.NONE)) {
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config,
-                assignedColors: response.assignedColors, 
+                assignedColors: response.assignedColors,
+                paletteName: response.paletteName,
                 logarithmicScale: response.logarithmicScale,
                 draggable: response.draggable,
                 zoom: response.zoom,
@@ -1728,7 +1737,7 @@ public tableNodeExpand(event: any): void {
                     e.color = response.colors[indexColor]
                 }
             });
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1749,7 +1758,7 @@ public tableNodeExpand(event: any): void {
                     e.color = response.colors[indexColor]
                 }
             });
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1774,7 +1783,8 @@ public tableNodeExpand(event: any): void {
             // Do not overwrite the entire config; only update what is necessary.
             this.panel.content.query.output.config = {
                 ...this.panel.content.query.output.config, // Keep the existing config.
-                assignedColors: response.assignedColors // Add assignedColors
+                assignedColors: response.assignedColors, // Add assignedColors
+                paletteName: response.paletteName
             };
             
             const config = new ChartConfig(this.panel.content.query.output.config);
@@ -1797,7 +1807,7 @@ public tableNodeExpand(event: any): void {
                 }
             });
             
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
             this.dashboardService.setNotSaved(true);
@@ -1818,7 +1828,7 @@ public tableNodeExpand(event: any): void {
                 }
             });
 
-            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+            this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
             const config = new ChartConfig(this.panel.content.query.output.config);
             this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
 
@@ -1857,7 +1867,8 @@ public tableNodeExpand(event: any): void {
                 // We assign the new colors to the config.
                 this.panel.content.query.output.config = {
                     colors: response.colors,
-                    assignedColors: chartInstance.assignedColors
+                    assignedColors: chartInstance.assignedColors,
+                    paletteName: response.paletteName
                 };
     
                 const config = new ChartConfig(this.panel.content.query.output.config);
@@ -1887,7 +1898,7 @@ public tableNodeExpand(event: any): void {
                             e.color = response.colors[indexColor]
                         }
                     });
-                    this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors };
+                    this.panel.content.query.output.config = { colors: response.colors, assignedColors: this.panelChart.componentRef.instance.assignedColors, paletteName: response.paletteName };
                     const config = new ChartConfig(this.panel.content.query.output.config);
                     this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, config);
 
