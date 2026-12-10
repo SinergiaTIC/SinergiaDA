@@ -16,6 +16,8 @@ import { StyleConfig } from './style-provider.service';
 import { KpiConfig } from '@eda/components/eda-panels/eda-blank-panel/panel-charts/chart-configuration-models/kpi-config';
 import { DEFAULT_PALETTE_COLOR } from '@eda/configs/customizable/customizable_merged';
 import { StyleProviderService } from '@eda/services/service.index';
+import { IVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin.interface';
+import { VISUALIZATION_PLUGINS } from '@eda/plugins/visualization-plugins/visualization-plugin-registry';
 import { color } from 'd3';
 
 export interface EdaChartType {
@@ -93,6 +95,16 @@ export class ChartUtilsService {
         { label: $localize`:@@chartTypes10:Mapa de coordenadas`, value: 'coordinatesMap', subValue: 'coordinatesMap', icon: 'pi pi-exclamation-triangle', ngIf: true, tooManyData: false },
         { label: $localize`:@@chartTypes11:Mapa de Capas`, value: 'geoJsonMap', subValue: 'geoJsonMap', icon: 'pi pi-exclamation-triangle', ngIf: true, tooManyData: false },
         { label: $localize`:@@chartTypesRadar:Radar`, value: 'radar', subValue: 'radar', icon: 'pi pi-exclamation-triangle', ngIf: true, tooManyData: false },
+        // Visualization plugins add their types at build time; ngIf/tooManyData start
+        // disabled and are re-evaluated by PanelInteractionUtils.verifyData().
+        ...VISUALIZATION_PLUGINS.map((plugin: IVisualizationPlugin) => ({
+            label: plugin.label,
+            value: plugin.type,
+            subValue: plugin.type,
+            icon: 'pi pi-exclamation-triangle',
+            ngIf: true,
+            tooManyData: true,
+        })),
     ];
 
     public filterTypesLabels: FilterTypeLabels[] = [

@@ -1276,6 +1276,10 @@
   <sunburst-dialog [controller]="sunburstController"> </sunburst-dialog>
 }
 
+@if (pluginDialogController) {
+  <ng-container *ngComponentOutlet="pluginDialogComponent; inputs: { controller: pluginDialogController }"></ng-container>
+}
+
 @if(contextMenu){
   <eda-context-menu (close)="contextMenu.display = false" [inject]="contextMenu"></eda-context-menu>
 }
