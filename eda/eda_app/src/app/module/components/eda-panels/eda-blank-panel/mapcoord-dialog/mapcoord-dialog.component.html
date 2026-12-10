@@ -17,15 +17,15 @@
                 <!-- Colors -->
                 <div class="space-y-4">
                     <span class="text-lg font-semibold" i18n="@@colorsChartH6">Colores</span>
-                    <h6 i18n="@@ChangeDefaultsColors" class="mb-1">Color de los gráficos:</h6>
+                    <h6 i18n="@@ChangeDefaultsColors" class="mb-1">Paleta aplicada:</h6>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="flex items-stretch gap-2 mb-4 md:col-span-2">
                             <p-dropdown
                                 [(ngModel)]="selectedPalette"
                                 [options]="allPalettes"
                                 optionLabel="name"
-                                i18n-placeholder="@@selectPalette"
-                                placeholder="-- Seleccione una paleta --"
+                                i18n-placeholder="@@noPalettePlaceholder"
+                                placeholder="Ninguna"
                                 (ngModelChange)="onPaletteSelected()"
                                 [style]="{'width':'180px'}"
                                 appendTo="body">
