@@ -1149,7 +1149,14 @@ export abstract class QueryBuilderService {
                 });
                 if (markHit) {
                     const colType: string = filter.filter_column_type;
-                    const rawValues: any[] = (filter.valueListSource && filter.filter_codes?.[0]?.value1?.length > 0)
+                    // Only trust filter_codes when the value list really has an id column and the
+                    // codes carry no legacy nulls; otherwise use the display values (same criteria
+                    // as the value-list guard inside filterToString).
+                    const hasFilterCodes = Array.isArray(filter.filter_codes) && filter.filter_codes.length > 0;
+                    const hasValueListCodeColumn = !!filter.valueListSource?.target_id_column;
+                    const codesHaveNull = hasFilterCodes && filter.filter_codes.some((fc: any) =>
+                        Array.isArray(fc?.value1) && fc.value1.some((v: any) => v == null || v === 'null'));
+                    const rawValues: any[] = (hasFilterCodes && hasValueListCodeColumn && !codesHaveNull)
                         ? filter.filter_codes[0].value1
                         : (filter.filter_elements?.[0]?.value1 || []);
                     let valuesStr: string | null;
