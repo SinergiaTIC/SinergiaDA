@@ -16,6 +16,7 @@ import { DateUtil } from '../../utils/date.util'
 import { QueryModeUtil } from '../../utils/query-mode.util'
 import _ from 'lodash'
 import { getDbErrorMessage, resolveDbLang } from './DbErrorMessages'
+import { formatDbError } from '../../services/connection/db-error-format'
 const cache_config = require('../../../config/cache.config')
 const eda_api_config = require('../../../config/eda_api_config');
 export class DashboardController {
@@ -1733,7 +1734,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   return res.status(200).json(output);
 
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=EDA`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'EDA', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -2162,7 +2163,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       }
 
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=SQL`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'SQL', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -2265,7 +2266,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
     }
 
     // Node.js connection errors
-    if (code === 'ECONNREFUSED' || code === 'ER_GET_CONNECTION_TIMEOUT') {
+    if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ER_GET_CONNECTION_TIMEOUT') {
       return getDbErrorMessage('connectionRefused', l);
     }
 
@@ -2416,7 +2417,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const output = [labels, results]
       return res.status(200).json(output)
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=VIEW`))
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
   }
@@ -2692,8 +2693,7 @@ export async function buildPanelQueryErrorType(dashboard: any, err: any, mode: s
       console.error('Error enriching panel query error type:', lookupErr);
     }
   }
-  const rawMessage = (err && (err.message || (err.toString && err.toString()))) || 'unknown_error'
-  const safeMessage = rawMessage.toString().replace(/\|,\|/g, ' ').replace(/\s+/g, ' ').substring(0, 180)
+  const safeMessage = formatDbError(err).replace(/\|,\|/g, ' ').substring(0, 500)
   const rawSql = (sqlQuery || '').toString()
   const rawSqlTrimmed = rawSql.length > 6000 ? rawSql.substring(0, 6000) : rawSql
   const safeSqlB64 = Buffer.from(rawSqlTrimmed, 'utf8').toString('base64')
