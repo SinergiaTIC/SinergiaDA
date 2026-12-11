@@ -8,6 +8,9 @@ export type DbMessageKey =
   | 'tooManyConnections'
   | 'lockTimeout'
   | 'connectionRefused'
+  | 'connectionTimeout'
+  | 'queryTimeout'
+  | 'missingOriginTable'
   | 'generic'
   | 'fallback';
 
@@ -67,6 +70,30 @@ const DB_ERROR_MESSAGES: Record<DbMessageKey, Record<DbMessageLang, (value?: str
     fr: () => 'Impossible de se connecter à la base de données. Veuillez vérifier que le serveur est disponible.',
     pl: () => 'Nie można połączyć się z bazą danych. Sprawdź, czy serwer jest dostępny.',
     gl: () => 'Non se pode conectar coa base de datos. Verifica que o servidor esta dispoñible.',
+  },
+  connectionTimeout: {
+    es: () => 'La conexión con la base de datos ha agotado el tiempo de espera. Inténtelo de nuevo más tarde.',
+    en: () => 'The connection to the database timed out. Please try again later.',
+    ca: () => "La connexió amb la base de dades ha esgotat el temps d'espera. Torneu-ho a provar més tard.",
+    fr: () => 'La connexion à la base de données a expiré. Veuillez réessayer plus tard.',
+    pl: () => 'Przekroczono limit czasu połączenia z bazą danych. Spróbuj ponownie później.',
+    gl: () => 'A conexión coa base de datos esgotou o tempo de espera. Inténtalo de novo máis tarde.',
+  },
+  queryTimeout: {
+    es: (value?: string) => `La consulta ha superado el tiempo máximo de ejecución (${value || '?'} segundos) y ha sido cancelada.`,
+    en: (value?: string) => `The query exceeded the maximum execution time (${value || '?'} seconds) and was cancelled.`,
+    ca: (value?: string) => `La consulta ha superat el temps màxim d'execució (${value || '?'} segons) i ha estat cancel·lada.`,
+    fr: (value?: string) => `La requête a dépassé le délai maximal d'exécution (${value || '?'} secondes) et a été annulée.`,
+    pl: (value?: string) => `Zapytanie przekroczyło maksymalny czas wykonania (${value || '?'} s) i zostało anulowane.`,
+    gl: (value?: string) => `A consulta superou o tempo máximo de execución (${value || '?'} segundos) e foi cancelada.`,
+  },
+  missingOriginTable: {
+    es: (value?: string) => `La tabla origen '${value || '?'}' del panel no está en el modelo del datasource. Revise el modelo de datos y vuelva a guardar el panel.`,
+    en: (value?: string) => `The panel's origin table '${value || '?'}' is not in the datasource model. Please review the data model and save the panel again.`,
+    ca: (value?: string) => `La taula origen '${value || '?'}' del panel no és al model de la font de dades. Reviseu el model de dades i deseu el panel de nou.`,
+    fr: (value?: string) => `La table d'origine '${value || '?'}' du panneau ne figure pas dans le modèle de la source de données. Vérifiez le modèle et réenregistrez le panneau.`,
+    pl: (value?: string) => `Tabela źródłowa panelu '${value || '?'}' nie znajduje się w modelu źródła danych. Sprawdź model danych i zapisz panel ponownie.`,
+    gl: (value?: string) => `A táboa de orixe '${value || '?'}' do panel non está no modelo da fonte de datos. Revisa o modelo de datos e garda o panel de novo.`,
   },
   generic: {
     es: (value?: string) => `Error en la consulta a la base de datos: ${value || ''}`,

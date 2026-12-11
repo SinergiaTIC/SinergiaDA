@@ -57,13 +57,31 @@ class App {
 
     private mongoSetup(): void {
         mongoose.Promise = global.Promise;
+        let lastErrorAt = 0;
+        let lastErrorMessage = '';
+        // Alternative: one sanitized line per distinct MongoDB error; the
+        // driver retry loop must not flood the log with full object dumps.
+        const logMongoError = (err: any): void => {
+            const message = String((err && (err.message || err.toString())) || 'unknown_error')
+                .replace(/\s+/g, ' ')
+                .substring(0, 300);
+            const now = Date.now();
+            if (message === lastErrorMessage && now - lastErrorAt < 60000) return;
+            lastErrorMessage = message;
+            lastErrorAt = now;
+            const code = err?.code !== undefined && err?.code !== null ? String(err.code) : '-';
+            const authFailure = err?.code === 18 || /authentication failed/i.test(message);
+            console.error(`[MONGO-ERROR] code=${code} fatal=${authFailure} message="${message}"${authFailure ? ' detail="check MongoDB credentials and authSource in the database configuration"' : ''}`);
+        };
+        mongoose.connection.on('error', logMongoError);
         mongoose.connect(this.mongoUrl, {
             useNewUrlParser: true,
             useUnifiedTopology: true
         }).then(() => {
             console.log('\n\x1b[34m=====\x1b[0m \x1b[32mSuccessfully connected to the database \x1b[0m \x1b[34m=====\x1b[0m\n');
         }).catch((err: any) => {
-            console.log('\n\x1b[34m=====\x1b[0m \x1b[31mCould not connect to the database. Exiting now... \x1b[0m \x1b[34m=====\x1b[0m\n', err);
+            logMongoError(err);
+            console.log('\n\x1b[34m=====\x1b[0m \x1b[31mCould not connect to the database. Exiting now... \x1b[0m \x1b[34m=====\x1b[0m\n');
             process.exit();
         });
     }

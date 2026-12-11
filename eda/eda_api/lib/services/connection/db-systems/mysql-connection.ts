@@ -5,7 +5,13 @@ import { AggregationTypes } from "../../../module/global/model/aggregation-types
 import { ConnectionOptions, PoolOptions } from 'mysql2/typings/mysql';
 import { Pool } from 'mysql2/promise';
 import { PoolManagerConnectionSingleton } from '../pool-manager-connection';
+import { logDbError } from '../db-error-format';
 const EDA_API_CONFIG = require('../../../../config/eda_api_config');
+
+// Alternative: a short cooldown after a transient connection failure makes
+// the rest of a dashboard fail fast instead of each panel waiting again.
+const CONNECTION_COOLDOWN_MS = 5000;
+const TRANSIENT_CONNECTION_CODES = ['ETIMEDOUT', 'ECONNREFUSED', 'ER_GET_CONNECTION_TIMEOUT', 'PROTOCOL_CONNECTION_LOST'];
 
 
 export class MysqlConnection extends AbstractConnection {
@@ -15,9 +21,97 @@ export class MysqlConnection extends AbstractConnection {
     private pool: Pool;
     private isMariaDB: boolean | null = null;
 
+    private static connectionCooldowns = new Map<string, { until: number, code: string, message: string }>();
+    private static querySlots = new Map<string, { active: number, waiters: Array<{ grant: (release: () => void) => void, reject: (err: any) => void, timer: NodeJS.Timeout }> }>();
+
     public GetDefaultSchema(): string { return null; }
 
+    private connectionKey(): string {
+        return `${this.config?.host}:${this.config?.port}/${this.config?.database}`;
+    }
+
+    private connectTimeoutMs(): number {
+        return Number(this.config?.connectTimeout) || 5000;
+    }
+
+    private acquireTimeoutMs(): number {
+        return Number(this.config?.acquireTimeout) || 10000;
+    }
+
+    private maxConcurrentQueries(): number {
+        return Number(this.config?.poolLimit) || 10;
+    }
+
+    private assertConnectionNotCoolingDown(): void {
+        const cooldown = MysqlConnection.connectionCooldowns.get(this.connectionKey());
+        if (cooldown && cooldown.until > Date.now()) {
+            const err: any = new Error(cooldown.message);
+            err.code = cooldown.code;
+            err.fatal = true;
+            err.fromCooldown = true;
+            throw err;
+        }
+    }
+
+    private registerConnectionFailure(err: any): void {
+        if (TRANSIENT_CONNECTION_CODES.includes(err?.code)) {
+            MysqlConnection.connectionCooldowns.set(this.connectionKey(), {
+                until: Date.now() + CONNECTION_COOLDOWN_MS,
+                code: err.code,
+                message: err.message || 'connect failed'
+            });
+        }
+    }
+
+    private targetExtra(): string {
+        return `targetHost=${this.config?.host} targetPort=${this.config?.port} database=${this.config?.database}`;
+    }
+
+    // Alternative: the semaphore is static because a new MysqlConnection
+    // instance is created per request, so an instance limit would not hold.
+    private static async acquireQuerySlot(key: string, maxConcurrent: number, timeoutMs: number): Promise<() => void> {
+        let slot = MysqlConnection.querySlots.get(key);
+        if (!slot) {
+            slot = { active: 0, waiters: [] };
+            MysqlConnection.querySlots.set(key, slot);
+        }
+        const makeRelease = (): (() => void) => {
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                slot.active--;
+                const next = slot.waiters.shift();
+                if (next) {
+                    clearTimeout(next.timer);
+                    slot.active++;
+                    next.grant(makeRelease());
+                }
+            };
+        };
+        if (slot.active < maxConcurrent) {
+            slot.active++;
+            return makeRelease();
+        }
+        return new Promise<() => void>((resolve, reject) => {
+            const waiter = {
+                grant: (release: () => void) => resolve(release),
+                reject,
+                timer: setTimeout(() => {
+                    const index = slot.waiters.indexOf(waiter);
+                    if (index >= 0) slot.waiters.splice(index, 1);
+                    const err: any = new Error('Timed out waiting for a database connection slot');
+                    err.code = 'ER_GET_CONNECTION_TIMEOUT';
+                    err.fatal = true;
+                    reject(err);
+                }, timeoutMs)
+            };
+            slot.waiters.push(waiter);
+        });
+    }
+
     public async getclient() {
+        this.assertConnectionNotCoolingDown();
         if (this.config.poolLimit) {
             const poolManager = PoolManagerConnectionSingleton.getInstance();
             const existingPool = poolManager.getPool(this.config.database);
@@ -35,6 +129,7 @@ export class MysqlConnection extends AbstractConnection {
                     waitForConnections: true,
                     connectionLimit: this.config.poolLimit,
                     queueLimit: 0,
+                    connectTimeout: this.connectTimeoutMs(),
                     enableKeepAlive: true,
                     keepAliveInitialDelay: 0
                 };
@@ -58,13 +153,20 @@ export class MysqlConnection extends AbstractConnection {
             database: this.config.database,
             user: this.config.user,
             password: this.config.password,
+            connectTimeout: this.connectTimeoutMs(),
         };
 
         if ( this.config.ssl  && ( this.config.ssl === true)) {
             mySqlConn.ssl= { rejectUnauthorized: false };
         }
 
-        return createConnection(mySqlConn);
+        try {
+            return await createConnection(mySqlConn);
+        } catch (err) {
+            this.registerConnectionFailure(err);
+            logDbError(err, this.targetExtra());
+            throw err;
+        }
     }
 
     async tryConnection(): Promise<any> {
@@ -74,7 +176,8 @@ export class MysqlConnection extends AbstractConnection {
                 port: this.config.port,
                 database: this.config.database,
                 user: this.config.user,
-                password: this.config.password
+                password: this.config.password,
+                connectTimeout: this.connectTimeoutMs()
             };
             if (this.config.ssl && (this.config.ssl === 'true')) {
                 mySqlConn.ssl = { rejectUnauthorized: false };
@@ -85,6 +188,8 @@ export class MysqlConnection extends AbstractConnection {
             await connection.end();
             return connection;
         } catch (err) {
+            this.registerConnectionFailure(err);
+            logDbError(err, this.targetExtra());
             throw err;
         }
     }
@@ -166,13 +271,28 @@ export class MysqlConnection extends AbstractConnection {
     }
 
 async execQuery(query: string): Promise<any> {
+        const maxStatementTime = EDA_API_CONFIG.maxStatementTime ?? 900;
+        const queryTimeoutMessage = `Query execution timed out after ${maxStatementTime} seconds`;
+        let timeoutHandle: NodeJS.Timeout | undefined;
+        let releaseSlot: (() => void) | undefined;
+        let poolConnection: any;
+        let connectionDestroyed = false;
+        const startedAt = Date.now();
         try {
-            let maxStatementTime = EDA_API_CONFIG.maxStatementTime ?? 900;
+            this.assertConnectionNotCoolingDown();
+            releaseSlot = await MysqlConnection.acquireQuerySlot(this.connectionKey(), this.maxConcurrentQueries(), this.acquireTimeoutMs());
             console.log(`SET maxStatementTime=${maxStatementTime}`);
+
+            if (!this.client) this.client = await this.getclient();
+            let queryClient = this.client;
+            if (typeof queryClient?.getConnection === 'function') {
+                poolConnection = await queryClient.getConnection();
+                queryClient = poolConnection;
+            }
 
             // Detectar si es MariaDB (se cachea tras la primera consulta)
             if (this.isMariaDB === null) {
-                const [[versionRow]] = await this.client.query('SELECT VERSION() as v') as any;
+                const [[versionRow]] = await queryClient.query('SELECT VERSION() as v') as any;
                 this.isMariaDB = String(versionRow.v).includes('MariaDB');
                 console.log(`DB engine detected: ${this.isMariaDB ? 'MariaDB' : 'MySQL'} (${versionRow.v})`);
             }
@@ -189,26 +309,46 @@ async execQuery(query: string): Promise<any> {
                     : trimmed;
             }
 
-            // Crear promesa con timeout que se cancela a los 600 segundos
             const timeoutPromise = new Promise((_, reject) => {
-                setTimeout(() => {
-                    reject(new Error(`Query execution timed out after ${maxStatementTime} seconds`));
-                }, (maxStatementTime * 100));
+                timeoutHandle = setTimeout(() => {
+                    reject(new Error(queryTimeoutMessage));
+                }, (maxStatementTime * 1000));
             });
 
             // Ejecutar race based entre query y timeout (mysql2/promise devuelve [rows, fields])
             const [rows] = await Promise.race([
-                this.client.query(queryWithTimeout),
+                queryClient.query(queryWithTimeout),
                 timeoutPromise
             ]) as any;
             return rows;
         } catch (err) {
-            if (err.message === 'Query execution timed out after 60 seconds') {
-                // Visualizar errores de timeout
-                console.error('Query timeout:', query);
+            if (!err?.fromCooldown && err?.message !== 'Timed out waiting for a database connection slot') {
+                this.registerConnectionFailure(err);
             }
-            console.log(err);
+            const isQueryTimeout = err?.message === queryTimeoutMessage;
+            if (isQueryTimeout) {
+                // Alternative: destroying the connection is what actually
+                // cancels the query; rejecting the race alone leaves it
+                // running on the server holding the pool slot.
+                const clientToDestroy = poolConnection || this.client;
+                if (clientToDestroy && typeof clientToDestroy.destroy === 'function'
+                    && (poolConnection || typeof clientToDestroy.getConnection !== 'function')) {
+                    try {
+                        clientToDestroy.destroy();
+                        connectionDestroyed = true;
+                    } catch (ignored) {
+                        // The connection may already be gone; the timeout error still propagates.
+                    }
+                }
+            }
+            logDbError(err, `${this.targetExtra()}${isQueryTimeout ? ` phase=query-timeout durationMs=${Date.now() - startedAt}` : ''}`);
             throw err;
+        } finally {
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+            if (poolConnection && !connectionDestroyed) {
+                try { poolConnection.release(); } catch (ignored) { }
+            }
+            if (releaseSlot) releaseSlot();
         }
     }
 
