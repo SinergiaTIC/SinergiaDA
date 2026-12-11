@@ -8,6 +8,7 @@ import { pushModelToMongo } from "./service/push.Model.to.Mongo";
 import fs from "fs";
 import { CleanModel } from "./service/cleanModel";
 import { insertServerLog } from '../../services/server-log/server-log.service';
+import { logDbError } from '../../services/connection/db-error-format';
 
 const sinergiaDatabase = require("../../../config/sinergiacrm.config");
 let mariadbModule: any;
@@ -33,13 +34,14 @@ export class updateModel {
     let connection: any;
     console.time("UpdateModel");
     const mariadb = await getMariaDb();
-    connection = await mariadb.createConnection(sinergiaDatabase.sinergiaConn);
-    console.timeLog("UpdateModel", "(Create connection)");
-    insertServerLog(req, 'info', 'UpdateModelStarted', getUpdateModelActor(req), buildUpdateModelLogType('start', 'connection_opened'));
 
     try {
+      connection = await mariadb.createConnection(sinergiaDatabase.sinergiaConn);
+      console.timeLog("UpdateModel", "(Create connection)");
+      insertServerLog(req, 'info', 'UpdateModelStarted', getUpdateModelActor(req), buildUpdateModelLogType('start', 'connection_opened'));
+
       /** Checks if columns and tables defined in the model exist */
-      await updateModel.checkSinergiaModel(connection);
+      connection = await updateModel.checkSinergiaModel(connection, mariadb, sinergiaDatabase.sinergiaConn);
       console.timeLog("UpdateModel", "(Checking model)");
 
       // Connect to client database to extract data and create our EDA model
@@ -245,8 +247,10 @@ export class updateModel {
           });
         });
     } catch (e) {
-      console.log("Error : ", e);
+      logDbError(e, 'phase=updateModel');
       insertServerLog(req, 'error', 'UpdateModelFailed', getUpdateModelActor(req), buildUpdateModelLogType('unhandled', stringifyLogError(e)));
+      try { await connection?.end?.(); } catch (ignored) { }
+      if (!res.headersSent) res.status(500).json({ status: "ko" });
     }
   }
 
@@ -294,39 +298,69 @@ export class updateModel {
 
 
   /** Checks if columns and tables defined in the model exist */
-  static async checkSinergiaModel(con: any) {
+  static async checkSinergiaModel(con: any, mariadb?: any, connConfig?: any) {
     let tablas = [];
     let columns = [];
     let successfulQueries = 0;
+    let reconnected = false;
 
+    const reconnect = async (): Promise<any> => {
+      try { await con.end(); } catch (ignored) { }
+      const newConnection = await mariadb.createConnection(connConfig);
+      reconnected = true;
+      return newConnection;
+    };
+
+    let dataset: any;
     try {
-      const dataset = await con
-        .query("select sdc.`table` as tabla, sdc.`column` as `column` FROM sda_def_columns sdc")
-        .catch(err => {
-          console.log("Error retrieving tables to check:", err);
-          throw err;
-        });
+      dataset = await con.query("select sdc.`table` as tabla, sdc.`column` as `column` FROM sda_def_columns sdc");
+    } catch (err) {
+      if (!isClosedConnectionError(err) || !mariadb || !connConfig) {
+        logDbError(err, 'phase=updateModel-check step=tables');
+        throw err;
+      }
+      logDbError(err, 'phase=updateModel-check step=tables action=reconnect');
+      try {
+        con = await reconnect();
+        dataset = await con.query("select sdc.`table` as tabla, sdc.`column` as `column` FROM sda_def_columns sdc");
+      } catch (retryErr) {
+        logDbError(retryErr, 'phase=updateModel-check step=tables action=reconnect-failed');
+        throw retryErr;
+      }
+    }
 
-      tablas = [...new Set(dataset.map(item => item.tabla))];
+    tablas = [...new Set(dataset.map(item => item.tabla))];
 
-      for (const tabla of tablas) {
-        columns = [...new Set(dataset.map(item => (tabla === item.tabla ? item.column : null)))].filter(
-          item => item != null
-        );
+    for (const tabla of tablas) {
+      columns = [...new Set(dataset.map(item => (tabla === item.tabla ? item.column : null)))].filter(
+        item => item != null
+      );
 
-        const sql = " select " + columns.toString() + " from " + tabla + " limit 1   \n";
-        let nexSql = sql.replace("select ,", "select ").replace(", from", " from ");
+      const sql = " select " + columns.toString() + " from " + tabla + " limit 1   \n";
+      let nexSql = sql.replace("select ,", "select ").replace(", from", " from ");
 
+      try {
+        await con.query(nexSql);
+        successfulQueries++;
+      } catch (err) {
+        if (!isClosedConnectionError(err) || !mariadb || !connConfig || reconnected) {
+          logDbError(err, `phase=updateModel-check table=${tabla}`);
+          if (isClosedConnectionError(err)) throw err;
+          continue;
+        }
+        logDbError(err, `phase=updateModel-check table=${tabla} action=reconnect`);
         try {
+          con = await reconnect();
           await con.query(nexSql);
           successfulQueries++;
-        } catch (err) {
-          console.log(`Error executing query for table ${tabla}:`, err);
+        } catch (retryErr) {
+          logDbError(retryErr, `phase=updateModel-check table=${tabla} action=reconnect-failed`);
+          throw retryErr;
         }
       }
-    } catch (err) {
-      console.log("Error in model check process:", err);
     }
+
+    return con;
   }
 
   /** Generates and processes model roles */
@@ -764,6 +798,17 @@ export class updateModel {
       res.status(500).json({ status: "ko" });
     }
   }
+}
+
+function isClosedConnectionError(err: any): boolean {
+  const text = `${err?.code || ''} ${err?.message || err || ''}`.toLowerCase();
+  return text.includes('45009')
+    || text.includes('08s01')
+    || text.includes('socket has unexpectedly been closed')
+    || text.includes('cannot execute new commands')
+    || text.includes('connection lost')
+    || text.includes('protocol_connection_lost')
+    || text.includes('server has gone away');
 }
 
 function sanitizeLogSegment(value: any) {
