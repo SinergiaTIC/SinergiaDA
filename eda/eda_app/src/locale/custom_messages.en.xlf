@@ -1172,7 +1172,7 @@
       <target>Allow only the owner to edit the report</target>
     </trans-unit>
     <trans-unit id="NotSavedLeaveWarning">
-      <source>Hay cambios sin guardar. ¿Seguro que quieres salir?</source>
+      <source>Hay cambios sin guardar. ¿Seguro que quiere salir?</source>
       <target>There are unsaved changes, do you want to continue anyway?</target>
     </trans-unit>
 </body>

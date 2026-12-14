@@ -111,7 +111,7 @@ export class DataSourceListComponent implements OnInit, OnDestroy {
     canDeactivate(): boolean | Promise<boolean> {
         if (!this.dataModelService._unsaved.value) return true;
         return Swal.fire({
-            text: $localize`:@@NotSavedLeaveWarning:Hay cambios sin guardar. ¿Seguro que quieres salir?`,
+            text: $localize`:@@NotSavedLeaveWarning:Hay cambios sin guardar. ¿Seguro que quiere salir?`,
             icon: 'warning',
             showDenyButton: true,
             denyButtonText: $localize`:@@cancelarBtn:Cancelar`,

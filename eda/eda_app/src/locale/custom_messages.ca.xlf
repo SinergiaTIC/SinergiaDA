@@ -1172,7 +1172,7 @@
       <target>Permet que només el propietari editi l'informe</target>
     </trans-unit>
     <trans-unit id="NotSavedLeaveWarning">
-      <source>Hay cambios sin guardar. ¿Seguro que quieres salir?</source>
+      <source>Hay cambios sin guardar. ¿Seguro que quiere salir?</source>
       <target>Hi ha canvis sense guardar, segur que vols sortir?</target>
     </trans-unit>
 </body>
