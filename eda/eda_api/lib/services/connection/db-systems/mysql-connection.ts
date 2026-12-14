@@ -1,12 +1,32 @@
 import { createConnection, createPool, Connection as SqlConnection } from 'mysql2/promise';
 import { MySqlBuilderService } from "../../query-builder/qb-systems/mySql-builder.service";
-import { AbstractConnection } from "../abstract-connection";
+import { AbstractConnection, ExecQueryOptions } from "../abstract-connection";
 import { AggregationTypes } from "../../../module/global/model/aggregation-types";
 import { ConnectionOptions, PoolOptions } from 'mysql2/typings/mysql';
 import { Pool } from 'mysql2/promise';
 import { PoolManagerConnectionSingleton } from '../pool-manager-connection';
 import { formatDbError } from '../db-error-format';
+import { QueryCancelledError, isQueryCancelledError } from '../request-cancellation';
 const EDA_API_CONFIG = require('../../../../config/eda_api_config');
+
+function raceWithAbortSignal<T>(promise: Promise<T>, signal: AbortSignal, onAbort?: () => void): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        if (signal.aborted) {
+            onAbort?.();
+            reject(new QueryCancelledError());
+            return;
+        }
+        const onAbortSignal = () => {
+            onAbort?.();
+            reject(new QueryCancelledError());
+        };
+        signal.addEventListener('abort', onAbortSignal, { once: true });
+        promise.then(
+            value => { signal.removeEventListener('abort', onAbortSignal); resolve(value); },
+            err => { signal.removeEventListener('abort', onAbortSignal); reject(err); }
+        );
+    });
+}
 
 
 export class MysqlConnection extends AbstractConnection {
@@ -27,6 +47,7 @@ export class MysqlConnection extends AbstractConnection {
                 console.log('same pool');
                 this.pool = existingPool;
             } else {
+                const queueLimit = this.resolvePoolQueueLimit();
                 const mySqlConn: PoolOptions = {
                     host: this.config.host,
                     port: this.config.port,
@@ -35,17 +56,16 @@ export class MysqlConnection extends AbstractConnection {
                     database: this.config.database,
                     waitForConnections: true,
                     connectionLimit: this.config.poolLimit,
-                    queueLimit: 0,
+                    queueLimit,
                     enableKeepAlive: true,
                     keepAliveInitialDelay: 0
                 };
 
-                if ( this.config.ssl  && ( this.config.ssl === true)) {
-                    mySqlConn.ssl= { rejectUnauthorized: false };
+                if (this.config.ssl && (this.config.ssl === true)) {
+                    mySqlConn.ssl = { rejectUnauthorized: false };
                 }
 
-                poolManager.createPool(this.config.database, mySqlConn);
-                this.pool = poolManager.getPool(this.config.database);
+                this.pool = poolManager.createPool(this.config.database, mySqlConn, { queueLimit });
 
                 console.log('neew pool');
             }
@@ -66,6 +86,16 @@ export class MysqlConnection extends AbstractConnection {
         }
 
         return createConnection(mySqlConn);
+    }
+
+    private resolvePoolQueueLimit(): number {
+        const connectionLimit = Number(this.config.poolLimit);
+        const derived = Number.isFinite(connectionLimit) && connectionLimit > 0 ? Math.floor(connectionLimit) * 2 : 20;
+        const raw = EDA_API_CONFIG.poolQueueLimit;
+        if (raw === undefined || raw === null) return derived;
+        const queueLimit = Number(raw);
+        if (!Number.isFinite(queueLimit) || queueLimit < 0) return derived;
+        return Math.floor(queueLimit);
     }
 
     async tryConnection(): Promise<any> {
@@ -167,18 +197,67 @@ export class MysqlConnection extends AbstractConnection {
         }
     }
 
-async execQuery(query: string): Promise<any> {
+async execQuery(query: string, options?: ExecQueryOptions): Promise<any> {
+        const signal = options?.signal;
+        if (signal?.aborted) throw new QueryCancelledError();
+
+        const poolManager = PoolManagerConnectionSingleton.getInstance();
+        let releaseSlot: (() => void) | undefined;
+        let releaseDeferred = false;
+        const releaseOnce = () => {
+            const release = releaseSlot;
+            releaseSlot = undefined;
+            release?.();
+        };
+
+        try {
+            if (this.pool) {
+                releaseSlot = await poolManager.acquirePoolSlot(this.config.database, signal);
+            }
+
+            const work = this.executeQueryWithTimeout(query, signal);
+            if (!signal) return await work;
+
+            try {
+                return await raceWithAbortSignal(work, signal, () => {
+                    // A pooled connection is shared and must not be destroyed;
+                    // a dedicated connection can be closed to stop its query.
+                    if (!this.pool) {
+                        try { this.client?.destroy?.(); } catch { }
+                    }
+                });
+            } catch (err) {
+                if (isQueryCancelledError(err) || signal.aborted) {
+                    // The underlying work may still settle later; it owns the
+                    // pool slot until then, even though the caller has left.
+                    releaseDeferred = true;
+                    work.then(() => releaseOnce(), () => releaseOnce());
+                    throw new QueryCancelledError();
+                }
+                throw err;
+            }
+        } finally {
+            if (!releaseDeferred) releaseOnce();
+        }
+    }
+
+    private async executeQueryWithTimeout(query: string, signal?: AbortSignal): Promise<any> {
         let maxStatementTime = EDA_API_CONFIG.maxStatementTime ?? 900;
         let timeoutHandle: NodeJS.Timeout | undefined;
         try {
+            if (signal?.aborted) throw new QueryCancelledError();
             console.log(`SET maxStatementTime=${maxStatementTime}`);
 
             // Detectar si es MariaDB (se cachea tras la primera consulta)
             if (this.isMariaDB === null) {
-                const [[versionRow]] = await this.client.query('SELECT VERSION() as v') as any;
+                const versionQuery = this.client.query('SELECT VERSION() as v');
+                const [[versionRow]] = (signal
+                    ? await raceWithAbortSignal(versionQuery, signal)
+                    : await versionQuery) as any;
                 this.isMariaDB = String(versionRow.v).includes('MariaDB');
                 console.log(`DB engine detected: ${this.isMariaDB ? 'MariaDB' : 'MySQL'} (${versionRow.v})`);
             }
+            if (signal?.aborted) throw new QueryCancelledError();
 
             // Añadir timeout según el motor
             const trimmed = query.trimStart();
@@ -210,15 +289,17 @@ async execQuery(query: string): Promise<any> {
                 // Visualizar errores de timeout
                 console.error('Query timeout:', query);
             }
-            console.error(formatDbError(err, `targetHost=${this.config?.host} targetPort=${this.config?.port} database=${this.config?.database}`));
+            if (!isQueryCancelledError(err)) {
+                console.error(formatDbError(err, `targetHost=${this.config?.host} targetPort=${this.config?.port} database=${this.config?.database}`));
+            }
             throw err;
         } finally {
-            clearTimeout(timeoutHandle);
+            if (timeoutHandle) clearTimeout(timeoutHandle);
         }
     }
 
-    async execSqlQuery(query: string): Promise<any> {
-        return this.execQuery(query);
+    async execSqlQuery(query: string, options?: ExecQueryOptions): Promise<any> {
+        return this.execQuery(query, options);
     }
 
 

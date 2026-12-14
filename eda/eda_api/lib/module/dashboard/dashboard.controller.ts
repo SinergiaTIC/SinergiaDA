@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import { HttpException } from '../global/model/index'
 import ManagerConnectionService from '../../services/connection/manager-connection.service'
+import { createRequestCancellation, isQueryCancelledError } from '../../services/connection/request-cancellation'
 import Dashboard, { IDashboard } from './model/dashboard.model'
 import DataSource from '../datasource/model/datasource.model'
 import User from '../admin/users/model/user.model'
@@ -1425,6 +1426,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
    */
   static async execQuery(req: Request, res: Response, next: NextFunction) {
     let builtQuery = ''
+    const cancellation = createRequestCancellation(req, res);
 
     try {
       let connectionProps: any;
@@ -1667,8 +1669,11 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
 
   if (!cachedQuery) {
     // Conexión y consulta
+    if (cancellation.isCancelled()) return;
     connection.client = await connection.getclient();
-    const getResults = await connection.execQuery(query);
+    if (cancellation.isCancelled()) return;
+    const getResults = await connection.execQuery(query, { signal: cancellation.signal });
+    if (cancellation.isCancelled()) return;
 
     let numerics: string[] = [];
 
@@ -1734,9 +1739,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   return res.status(200).json(output);
 
     } catch (err) {
+      if (isQueryCancelledError(err) || cancellation.isCancelled()) return;
       console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=EDA`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'EDA', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
+    } finally {
+      cancellation.cleanup();
     }
   }
 
@@ -1979,6 +1987,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
    */
   static async execSqlQuery(req: Request, res: Response, next: NextFunction) {
     let builtQuery = ''
+    const cancellation = createRequestCancellation(req, res);
     try {
       let connectionProps: any;
       if (req.body.dashboard?.connectionProperties !== undefined) connectionProps = req.body.dashboard.connectionProperties;
@@ -2058,8 +2067,11 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         : null;
 
       if (!cachedQuery) {
+        if (cancellation.isCancelled()) return;
         connection.client = await connection.getclient()
-        const getResults = await connection.execSqlQuery(query);
+        if (cancellation.isCancelled()) return;
+        const getResults = await connection.execSqlQuery(query, { signal: cancellation.signal });
+        if (cancellation.isCancelled()) return;
         let results = [];
         const resultsRollback = [];
         const oracleDataTypes = [];
@@ -2171,9 +2183,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       }
 
     } catch (err) {
+      if (isQueryCancelledError(err) || cancellation.isCancelled()) return;
       console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=SQL`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'SQL', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
+    } finally {
+      cancellation.cleanup();
     }
   }
 
@@ -2401,14 +2416,18 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   }
 
   static async execView(req: Request, res: Response, next: NextFunction) {
+    const cancellation = createRequestCancellation(req, res);
     try {
       let connectionProps: any;
       if (req.body.dashboard?.connectionProperties !== undefined) connectionProps = req.body.dashboard.connectionProperties;
 
       const connection = await ManagerConnectionService.getConnection(req.body.model_id, connectionProps);
       const query = req.body.query
+      if (cancellation.isCancelled()) return;
       connection.client = await connection.getclient()
-      const getResults = await connection.execQuery(query)
+      if (cancellation.isCancelled()) return;
+      const getResults = await connection.execQuery(query, { signal: cancellation.signal })
+      if (cancellation.isCancelled()) return;
       const results = []
       let labels: Array<string>
       if (getResults.length > 0) {
@@ -2425,8 +2444,11 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const output = [labels, results]
       return res.status(200).json(output)
     } catch (err) {
+      if (isQueryCancelledError(err) || cancellation.isCancelled()) return;
       console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=VIEW`))
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
+    } finally {
+      cancellation.cleanup();
     }
   }
 
