@@ -42,8 +42,9 @@ export class MapUtilsService extends ApiService {
   public auxCoordinates: Array<Array<number>> = null;
   private zoom: number = null;
   public auxZoom: number = null;
-  public layerGroup = L.layerGroup([]);
-  private labelGroup = L.layerGroup([]);
+  // Marker layers per map instance: the main map and dialog previews must not
+  // share groups, or rendering on one map steals the labels from the other
+  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup }>();
 
   constructor(protected http: HttpClient, private _sanitizer: DomSanitizer) {
     super(http);
@@ -124,8 +125,14 @@ export class MapUtilsService extends ApiService {
     // We take the first numeric value found after lat/lng as the radius.
     let numericValue: number;
 
-    this.layerGroup.clearLayers();
-    this.labelGroup.clearLayers();
+    let groups = this.mapMarkerGroups.get(map);
+    if (!groups) {
+      groups = { layerGroup: L.layerGroup([]), labelGroup: L.layerGroup([]) };
+      this.mapMarkerGroups.set(map, groups);
+    }
+    const { layerGroup, labelGroup } = groups;
+    layerGroup.clearLayers();
+    labelGroup.clearLayers();
 
     // Find the numeric field and its min/max values to scale size and color
     for (const d of data) {
@@ -151,6 +158,33 @@ export class MapUtilsService extends ApiService {
       maxValue = 0;
     }
 
+    // Clusters use the full configured gradient scaled by member count instead
+    // of their aggregated value, so larger clusters take the final color
+    const clusterGradientColors = [mapActualConfig['colors']?.[0], mapActualConfig['colors']?.[1]];
+    // Scale the cluster gradient by the counts visible on the map, so off-screen
+    // clusters do not compress the visible difference; fall back to all of them
+    const viewBounds = map.getBounds();
+    let minClusterCount = Infinity;
+    let maxClusterCount = -Infinity;
+    for (const d of data) {
+      if (d._clusterCount && viewBounds.contains(L.latLng(parseFloat(d[1]), parseFloat(d[0])))) {
+        if (d._clusterCount < minClusterCount) minClusterCount = d._clusterCount;
+        if (d._clusterCount > maxClusterCount) maxClusterCount = d._clusterCount;
+      }
+    }
+    if (!isFinite(minClusterCount)) {
+      for (const d of data) {
+        if (d._clusterCount) {
+          if (d._clusterCount < minClusterCount) minClusterCount = d._clusterCount;
+          if (d._clusterCount > maxClusterCount) maxClusterCount = d._clusterCount;
+        }
+      }
+    }
+    if (!isFinite(minClusterCount)) {
+      minClusterCount = 0;
+      maxClusterCount = 0;
+    }
+
     for (const d of data) {
       // Circle configuration
       const radius =
@@ -163,6 +197,11 @@ export class MapUtilsService extends ApiService {
       } else {
         color = this.getColor(d[numericValue], minValue, maxValue, mapActualConfig["colors"]);
       }
+      const fillColor = d._clusterCount
+        ? mapActualConfig['logarithmicScale']
+          ? this.getLogColor(d._clusterCount, minClusterCount, maxClusterCount, clusterGradientColors)
+          : this.getColor(d._clusterCount, minClusterCount, maxClusterCount, clusterGradientColors)
+        : color;
       const lat = parseFloat(d[0]); // / 1000000 / 2;
       const lon = parseFloat(d[1]); // / 10000;
       const properties = {
@@ -171,7 +210,7 @@ export class MapUtilsService extends ApiService {
         color: d._clusterCount ? "white" : "black",
         // Dashed border distinguishes clustered points from individual ones
         dashArray: d._clusterCount ? "4 3" : undefined,
-        fillColor: color,
+        fillColor: fillColor,
         fillOpacity: 0.8,
         // Avoid the map's native double-click zoom firing alongside the cluster zoom-in
         bubblingMouseEvents: false,
@@ -215,20 +254,43 @@ export class MapUtilsService extends ApiService {
           }, 250);
         });
         circle.on("dblclick", () => {
-          // Double-click on a cluster zooms the map to its member points; the
-          // zoomend handler re-clusters so the individual points show up
+          // Double-click on a cluster zooms to its member points; the zoomend
+          // handler re-clusters so the individual points show up. Padding must
+          // exceed the largest marker radius (35px) so whole points stay inside.
           clearTimeout(clickTimer);
           if (d._clusterLatLngs?.length) {
-            map.fitBounds(L.latLngBounds(d._clusterLatLngs), { padding: [40, 40] });
+            const bounds = L.latLngBounds(d._clusterLatLngs);
+            map.fitBounds(bounds, { padding: [50, 50] });
+            // fitBounds may settle off-target if the container size changed during
+            // the animation; once settled, refit if any member point is outside
+            let verified = false;
+            const ensureMemberPointsVisible = () => {
+              if (verified) return;
+              verified = true;
+              map.off("zoomend", ensureMemberPointsVisible);
+              map.off("moveend", ensureMemberPointsVisible);
+              const size = map.getSize();
+              const allInside = d._clusterLatLngs.every((latLng: any) => {
+                const point = map.latLngToContainerPoint(latLng);
+                return point.x >= 50 && point.y >= 50 && point.x <= size.x - 50 && point.y <= size.y - 50;
+              });
+              if (!allInside) {
+                map.fitBounds(bounds, { padding: [50, 50] });
+              }
+            };
+            map.once("zoomend", ensureMemberPointsVisible);
+            map.once("moveend", ensureMemberPointsVisible);
+            setTimeout(() => map.off("zoomend", ensureMemberPointsVisible), 2000);
+            setTimeout(() => map.off("moveend", ensureMemberPointsVisible), 2000);
           }
         });
         if (d._clusterCount) {
           const icon = L.divIcon({
             className: '',
-            html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:10px;pointer-events:none;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.7);border-radius:9px;padding:1px 6px;white-space:nowrap">${d._clusterCount}</span>`,
+            html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:10px;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid rgba(255,255,255,.7);border-radius:9px;padding:1px 6px;white-space:nowrap">${d._clusterCount}</span>`,
             iconSize: [0, 0],
           });
-          this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+          labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
         } else {
           // Overlay text on the point: initials when the first displayed field is text, its
           // compact value otherwise; only when the circle is large enough to read it
@@ -239,14 +301,14 @@ export class MapUtilsService extends ApiService {
               html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
               iconSize: [0, 0],
             });
-            this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+            labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
           }
         }
-        this.layerGroup.addLayer(circle);
+        layerGroup.addLayer(circle);
       }
     }
-    this.layerGroup.addTo(map);
-    this.labelGroup.addTo(map);
+    layerGroup.addTo(map);
+    labelGroup.addTo(map);
   };
 
   private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {    if (linkedDashboard) {
