@@ -35,6 +35,13 @@ export class MySqlBuilderService extends QueryBuilderService {
     .map((table) => {
       return table.query ? true : false;
     })[0];
+
+    if (!fromTable) {
+      const err: any = new Error(`Origin table "${origin}" is not present in the datasource model`);
+      err.code = 'EDA_ORIGIN_TABLE_NOT_IN_MODEL';
+      err.originTable = origin;
+      throw err;
+    }
     
     const generateQuery = () => {
       let myQuery: string = "";

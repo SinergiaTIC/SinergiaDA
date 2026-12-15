@@ -16,6 +16,7 @@ import { DateUtil } from '../../utils/date.util'
 import { QueryModeUtil } from '../../utils/query-mode.util'
 import _ from 'lodash'
 import { getDbErrorMessage, resolveDbLang } from './DbErrorMessages'
+import { logDbError } from '../../services/connection/db-error-format'
 const cache_config = require('../../../config/cache.config')
 const eda_api_config = require('../../../config/eda_api_config');
 export class DashboardController {
@@ -1726,7 +1727,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   return res.status(200).json(output);
 
     } catch (err) {
-      console.log(err)
+      logDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=EDA`)
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'EDA', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -2155,7 +2156,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       }
 
     } catch (err) {
-      console.log(err)
+      logDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=SQL`)
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'SQL', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -2223,6 +2224,17 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
     const code: string = err?.code || '';
     const l = resolveDbLang(lang);
 
+    // Origin table absent from the datasource model (detected before any SQL is sent)
+    if (code === 'EDA_ORIGIN_TABLE_NOT_IN_MODEL') {
+      return getDbErrorMessage('missingOriginTable', l, err?.originTable || '?');
+    }
+
+    // Client-side execution timeout: the query was cancelled on purpose
+    const queryTimeoutMatch = msg.match(/Query execution timed out after (\d+) seconds/);
+    if (queryTimeoutMatch) {
+      return getDbErrorMessage('queryTimeout', l, queryTimeoutMatch[1]);
+    }
+
     // Error number: 1054; Symbol: ER_BAD_FIELD_ERROR
     if (code === 'ER_BAD_FIELD_ERROR' || err?.errno === 1054) {
       const match = msg.match(/Unknown column '([^']+)'/i);
@@ -2258,7 +2270,17 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
     }
 
     // Node.js connection errors
-    if (code === 'ECONNREFUSED' || code === 'ER_GET_CONNECTION_TIMEOUT') {
+    if (code === 'ETIMEDOUT') {
+      return getDbErrorMessage('connectionTimeout', l);
+    }
+
+    if (code === 'ER_GET_CONNECTION_TIMEOUT') {
+      return msg.includes('connection slot')
+        ? getDbErrorMessage('tooManyConnections', l)
+        : getDbErrorMessage('connectionTimeout', l);
+    }
+
+    if (code === 'ECONNREFUSED' || code === 'PROTOCOL_CONNECTION_LOST') {
       return getDbErrorMessage('connectionRefused', l);
     }
 
@@ -2379,8 +2401,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       )
       return res.status(200).json(query)
     } catch (err) {
-      console.log(err)
-      next(new HttpException(500, 'Error getting query'))
+      logDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=BUILD`)
+      next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
   }
 
@@ -2409,7 +2431,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const output = [labels, results]
       return res.status(200).json(output)
     } catch (err) {
-      console.log(err)
+      logDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=VIEW`)
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
   }
