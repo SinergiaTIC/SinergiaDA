@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import { isFirstWorker } from '../../../utils/cluster.util';
 
 let oracleModule: any;
 
@@ -10,15 +9,14 @@ export function getOracleClient(): any {
         const oracleConfigured = !!clientPath && fs.existsSync(clientPath);
 
         if (!oracleConfigured) {
-            if (isFirstWorker()) console.log('[Oracle] Oracle no configurado');
+            console.log('[Oracle] Oracle client not configured');
         } else {
             try {
                 oracleModule.initOracleClient({ libDir: clientPath });
             } catch (err) {
-                if (isFirstWorker()) {
-                    console.log('[Oracle] Error inicializando el cliente de Oracle en', clientPath);
-                    console.error(err);
-                }
+                // Not gated by isFirstWorker(): this runs lazily on the first Oracle use in
+                // each worker (once per process), so any worker may be the one that fails.
+                console.error('[Oracle] Error initializing the Oracle client at', clientPath, err);
             }
         }
     }

@@ -45,7 +45,7 @@ export class SAML_ORCL_Controller {
                 const u = new URL(String(rawReturn));
                 // Lista de dominios permitidos => (se puede mas dominios)
                 const allowed = [`${origen}`, 'https://tu-dominio.app'];
-                if (!allowed.some(a => u.origin === a)) throw new Error('returnUrl no permitido');
+                if (!allowed.some(a => u.origin === a)) throw new Error('returnUrl not allowed');
                 relay = u.toString();
             } catch {
                 relay = `${origen}/#/home`;
@@ -59,7 +59,7 @@ export class SAML_ORCL_Controller {
 
         } catch (error: any) {
             console.error('loginUrl error:', error);
-            return res.status(500).json({ status: 500, message: error?.message || 'Error generando URL de SSO' });
+            return res.status(500).json({ status: 500, message: error?.message || 'Error generating SSO URL' });
         }
 
     }
@@ -91,11 +91,11 @@ export class SAML_ORCL_Controller {
             const name = email.split('@')[0];
             const picture = '';
 
-            if (!email) return next(new HttpException(400, 'Usuario no verificado por la Entidad SSO'));
+            if (!email) return next(new HttpException(400, 'User not verified by the SSO provider'));
 
             const userEda = await UserController.getUserInfoByEmail(email, true);
 
-            // console.log('================= CONEXION ORCL INICIO =================');
+            // console.log('================= ORCL CONNECTION START =================');
             // Recuperar los nombres de los roles de la conexion a Oracle
             // Entrar a la base de datos de EDALITICS y recuperar los id de los roles obtenido de la anterior conexion a Oracle
             // Una vez obtenido todos los ids de todos los roles, agregarlos al usuario en cuestion.
@@ -107,8 +107,8 @@ export class SAML_ORCL_Controller {
 
             // Acceso al login, si el usuario posee un rol como mínimo en la base de datos de oracle.
             if(roles.length === 0 ){ 
-                console.error('No se encontraron roles para el usuario ');
-                return next(new HttpException(400, 'No se encontraron roles para el usuario'));
+                console.error('No roles found for the user');
+                return next(new HttpException(400, 'No roles found for the user'));
             }
 
             await Promise.all(
@@ -139,16 +139,16 @@ export class SAML_ORCL_Controller {
                         roles_ids.push(groupDoc._id);
                     }
                     } catch (err: any) {
-                    console.error(`Error creando o actualizando grupo "${roleName}":`, err.message);
+                    console.error(`Error creating or updating group "${roleName}":`, err.message);
                     }
                 })
             );
 
-            // console.log('================= CONEXION ORCL FIN =================');
+            // console.log('================= ORCL CONNECTION END =================');
             
             if (!userEda) {
                 // NUEVO USUARIO
-                // console.log(' ----------- NUEVO USUARIO ----------- ')
+                // console.log(' ----------- NEW USER ----------- ')
                 const userToSave: IUser = new User({
                     name,
                     email,
@@ -162,7 +162,7 @@ export class SAML_ORCL_Controller {
                 Object.assign(userSAML, userSaved);
             } else {
                 // EL USUARIO YA EXISTE
-                // console.log(' ----------- EL USUARIO YA EXISTE ----------- ')
+                // console.log(' ----------- USER ALREADY EXISTS ----------- ')
                 userEda.name = name;
                 userEda.email = email;
                 userEda.password = bcrypt.hashSync('135792467811111111111115', 10);
@@ -383,14 +383,14 @@ async function getRoles(email) {
         return result.rows || [];
 
     } catch (error) {
-        console.error("Error al consultar Oracle:", error);
+        console.error("Error querying Oracle:", error);
         throw error;
     } finally{
         if(connection) {
             try {
                 await connection.close();
             } catch (error) {
-                console.error("Error cerrando conexión:", error);
+                console.error("Error closing connection:", error);
             }
         }
     }

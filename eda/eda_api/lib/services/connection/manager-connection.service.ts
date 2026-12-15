@@ -63,7 +63,7 @@ export class ManagerConnectionService {
                 return new (require('./db-systems/duckdb-connection').DuckDBConnection)(config);
             default: {
                 const connection = PluginRegistry.getConnection(config.type, config);
-                if (!connection) throw new Error(`El tipo de datasource "${config.type}" no tiene un plugin registrado. Compruebe que el plugin está instalado en lib/plugins y que no falló al cargar en el arranque.`);
+                if (!connection) throw new Error(`Datasource type "${config.type}" has no registered plugin. Check that the plugin is installed in lib/plugins and did not fail to load at startup.`);
                 return connection;
             }
         }
@@ -97,7 +97,7 @@ export class ManagerConnectionService {
                 return new (require('./db-systems/duckdb-connection').DuckDBConnection)(config);
             default: {
                 const connection = PluginRegistry.getConnection(config.type, config);
-                if (!connection) throw new Error(`El tipo de datasource "${config.type}" no tiene un plugin registrado. Compruebe que el plugin está instalado en lib/plugins y que no falló al cargar en el arranque.`);
+                if (!connection) throw new Error(`Datasource type "${config.type}" has no registered plugin. Check that the plugin is installed in lib/plugins and did not fail to load at startup.`);
                 return connection;
             }
         }
