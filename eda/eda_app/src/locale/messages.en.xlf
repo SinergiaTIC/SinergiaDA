@@ -3170,16 +3170,20 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <target>Current year</target>
       </trans-unit>
       <trans-unit id="trendTitleMonth">
+        <source>Año actual</source>
+        <target>Current Year</target>
+      </trans-unit>
+      <trans-unit id="trendTitleWeek">
         <source>Mes actual</source>
         <target>Current month</target>
       </trans-unit>
       <trans-unit id="trendTitleWeek">
         <source>Semana actual</source>
-        <target>Current week</target>
+        <target>Current Week</target>
       </trans-unit>
       <trans-unit id="trendTitleDay">
-        <source>Hoy</source>
-        <target>Today</target>
+        <source>Mes actual</source>
+        <target>Current Month</target>
       </trans-unit>
       <trans-unit id="trendTitlePeriod">
         <source>Período actual</source>
@@ -3190,16 +3194,20 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <target>Previous year</target>
       </trans-unit>
       <trans-unit id="trendCompMonth">
+        <source>Año anterior</source>
+        <target>Previous Year</target>
+      </trans-unit>
+      <trans-unit id="trendCompWeek">
         <source>Mes anterior</source>
         <target>Previous month</target>
       </trans-unit>
       <trans-unit id="trendCompWeek">
         <source>Semana anterior</source>
-        <target>Previous week</target>
+        <target>Previous Week</target>
       </trans-unit>
       <trans-unit id="trendCompDay">
         <source>Día anterior</source>
-        <target>Previous day</target>
+        <target>Previous Day</target>
       </trans-unit>
       <trans-unit id="trendCompPeriod">
         <source>Período anterior</source>
@@ -3267,7 +3275,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="ChangeDefaultsColors">
         <source>Color del los gráficos</source>
-        <target>Chart colors</target>
+        <target>Chart color</target>
       </trans-unit>
       <trans-unit id="properties">
         <source>Propiedades</source>
@@ -4056,6 +4064,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       <trans-unit id="selectPalette">
         <source>-- Seleccione una paleta --</source>
         <target>-- Select a palette --</target>
+      </trans-unit>
+      <trans-unit id="noPalettePlaceholder">
+        <source>Ninguna</source>
+        <target>None</target>
       </trans-unit>
       <trans-unit id="scenarios">
         <source>Escenarios</source>

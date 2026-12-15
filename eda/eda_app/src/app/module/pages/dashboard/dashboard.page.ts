@@ -305,7 +305,9 @@ export class DashboardPage implements OnInit {
     this.stylesProviderService.setDefaultBackgroundColor();
     this.stylesProviderService.loadingFromPalette = false;
     this.stopRefresh = true;
-    this.dashboard.config.stopRefresh = true;
+    if (this.dashboard?.config) {
+      this.dashboard.config.stopRefresh = true;
+    }
     clearInterval(this.countdownInterval);
     this.mobileResizeObserver?.disconnect();
     if (this.edaPanelsSubscription) {
@@ -387,7 +389,16 @@ export class DashboardPage implements OnInit {
     this.savedLayout = null;
     this.layoutReadyAt = Date.now() + 1000;
     const dashboardId = this.route.snapshot.paramMap.get('id');
-    const data = await lastValueFrom(this.dashboardService.getDashboard(dashboardId));
+    let data;
+    try {
+      data = await lastValueFrom(this.dashboardService.getDashboard(dashboardId));
+    } catch (err) {
+      console.error('[Dashboard] Error loading dashboard:', err);
+      this.panels = [];
+      this.title = $localize`:@@ErrorMessage:Ha ocurrido un error`;
+      this.dashboardService.setNotSaved(false);
+      return;
+    }
     const dashboard = data.dashboard;
     this.dataSource = data.datasource;
     if (dashboard?.config) {
@@ -797,8 +808,16 @@ export class DashboardPage implements OnInit {
   // DYNAMIC FILTER FUNCTIONS
 
   // Dynamic filter UI (sidebar/panel toggles) only makes sense if there's at least one EDA panel.
+  // Non-graph panels (title/tabs) carry no query and blank panels are saved without one until
+  // configured, so requiring an actual query avoids the legacy fallback (no queryMode -> Edalitics query mode)
+  // activating the toggle because of them.
   public dynamicFiltersAvailable(): boolean {
-    return this.panels.some((p: any) => isEdaQueryMode(p.content?.query?.query?.queryMode, p.content?.query?.query?.modeSQL));
+    return this.panels.some((p: any) =>
+      p.type !== EdaPanelType.TITLE
+      && p.type !== EdaPanelType.TABS
+      && !!p.content?.query?.query
+      && isEdaQueryMode(p.content?.query?.query?.queryMode, p.content?.query?.query?.modeSQL)
+    );
   }
 
    // Handles the case when a filter already exists
