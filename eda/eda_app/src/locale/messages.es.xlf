@@ -3787,11 +3787,11 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="showAsPie">
         <source>Mostrar como quesito</source>
-        <target>Mostrar como quesito</target>
+        <target>Mostrar como pastel completo</target>
       </trans-unit>
       <trans-unit id="showAsPieOptionDescription">
         <source>Muestra el gráfico de tipo donut como quesito, sin hueco central</source>
-        <target>Muestra el gráfico de tipo donut como quesito, sin hueco central</target>
+        <target>Muestra el gráfico de tipo pastel completo, sin el hueco central</target>
       </trans-unit>
       <trans-unit id="histogramColum">
         <source>Columnas</source>
