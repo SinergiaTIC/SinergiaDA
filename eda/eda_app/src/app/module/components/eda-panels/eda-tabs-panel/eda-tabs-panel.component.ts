@@ -2,12 +2,13 @@ import { Component, OnInit, OnDestroy, AfterViewInit, Input, Output, EventEmitte
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, Subscription } from 'rxjs';
 import * as _ from 'lodash';
 
 import { InjectEdaPanel, EdaTabsPanel } from '@eda/models/model.index';
 import { DashboardPrivacy } from '@eda/models/dashboard-models/eda-tabs-panel';
 import { DashboardService } from '@eda/services/api/dashboard.service';
+import { StyleProviderService } from '@eda/services/service.index';
 import { EdaContextMenu, EdaContextMenuItem, EdaDialogCloseEvent, EdaDialogController } from '@eda/shared/components/shared-components.index';
 import { EdaContextMenuComponent } from '@eda/shared/components/shared-components.index';
 import { EditTabsDialogComponent } from './edit-tabs/edit-tabs-dialog.component';
@@ -47,19 +48,30 @@ export class EdaTabsPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     availableTags: string[] = [];
     isLoading: boolean = true;
 
+    /** Button colours for the tab buttons, taken from the report's palette. */
+    tabBg: string;
+    tabBgHover: string;
+    tabText: string;
+
+    private paletteSubscription?: Subscription;
+
     display: any = {
         editMode: true
     };
 
     constructor(
         private dashboardService: DashboardService,
-        private router: Router
+        private router: Router,
+        private styleProviderService: StyleProviderService
     ) {}
 
     ngOnInit(): void {
         this.initContextMenu();
         this.setEditMode();
         this.loadDashboards();
+        // Applying the report style must repaint the panel with the new palette.
+        this.paletteSubscription = this.styleProviderService.pagePalette.subscribe(palette => this.setTabColors(palette));
+        this.setTabColors();
     }
 
     ngAfterViewInit(): void {
@@ -71,6 +83,56 @@ export class EdaTabsPanelComponent implements OnInit, AfterViewInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
+        this.paletteSubscription?.unsubscribe();
+    }
+
+    /** Button colours derive from the report's palette (first colour): the normal background,
+     *  a slightly lighter hover, and a contrasting label colour. The palette argument arrives
+     *  when the report style is applied at runtime; without it the current palette is used. */
+    private setTabColors(palette?: any): void {
+        const firstColor = palette?.['paleta']?.[0]
+            || this.styleProviderService.getCurrentChartPalette()?.['paleta']?.[0];
+        if (!firstColor) return;
+        this.tabBg = firstColor;
+        const hoverBg = this.lighten(firstColor, 0.15);
+        this.tabBgHover = hoverBg;
+        // The label must keep its contrast on the normal background and on the lightened hover.
+        this.tabText = this.readableTextOn(firstColor, hoverBg);
+    }
+
+    /** Returns the given hex colour mixed towards white by the given amount (0-1). */
+    private lighten(hex: string, amount: number): string {
+        const value = (hex || '').replace('#', '');
+        const full = value.length === 3 ? value.split('').map(c => c + c).join('') : value;
+        if (full.length !== 6) return hex;
+        const channels = [0, 2, 4].map(i => {
+            const raw = parseInt(full.slice(i, i + 2), 16);
+            return Math.round(raw + (255 - raw) * amount).toString(16).padStart(2, '0');
+        });
+        return `#${channels.join('')}`;
+    }
+
+    /** Returns white or black text, whichever keeps the most contrast on BOTH backgrounds. */
+    private readableTextOn(bg: string, bgHover: string): string {
+        const normalLuminance = this.relativeLuminance(bg);
+        const hoverLuminance = this.relativeLuminance(bgHover);
+        if (normalLuminance === undefined || hoverLuminance === undefined) return '#ffffff';
+        // White's worst case is the lightened hover background; black's is the normal one.
+        const whiteContrast = 1.05 / (hoverLuminance + 0.05);
+        const blackContrast = (normalLuminance + 0.05) / 0.05;
+        return whiteContrast >= blackContrast ? '#ffffff' : '#000000';
+    }
+
+    /** WCAG relative luminance of a hex colour, or undefined when it is not parseable. */
+    private relativeLuminance(hex: string): number | undefined {
+        const value = (hex || '').replace('#', '');
+        const full = value.length === 3 ? value.split('').map(c => c + c).join('') : value;
+        if (full.length !== 6) return undefined;
+        const channels = [0, 2, 4].map(i => {
+            const raw = parseInt(full.slice(i, i + 2), 16) / 255;
+            return raw <= 0.03928 ? raw / 12.92 : Math.pow((raw + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     }
 
     private async loadDashboards(): Promise<void> {

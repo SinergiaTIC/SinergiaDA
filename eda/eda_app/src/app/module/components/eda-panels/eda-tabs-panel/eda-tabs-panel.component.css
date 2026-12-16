@@ -41,9 +41,17 @@
     word-break: break-word;
 }
 
+/* Buttons wear the report's palette: the component binds --tab-bg (the first palette
+   colour), --tab-bg-hover (the same colour, slightly lighter) and --tab-text (white or
+   black, whichever contrasts). !important overrides the inline panel text styles. */
+.tab-button {
+    background-color: var(--tab-bg) !important;
+    color: var(--tab-text, inherit) !important;
+}
+
 .tab-button:hover {
-    background-color: var(--corporate-primary) !important;
-    color: white !important;
+    background-color: var(--tab-bg-hover, var(--tab-bg)) !important;
+    color: var(--tab-text, inherit) !important;
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
