@@ -46,14 +46,16 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
             }
         }
 
+        // An incoming token is exchanged unless the current session already is the
+        // SSO session of the same user (it is single use, so it is not wasted here).
+        const tokenFromUrl = this.readTokenFromUrl(route);
+        if (tokenFromUrl && this.shouldExchangeToken(tokenFromUrl, ctx)) {
+            return this.completeLogin(tokenFromUrl, state, ctx);
+        }
+
         // do not treat a logged-in user as a bounce; only the redirect round-trip sets the bounce
         if (ctx.userService.isLogged()) {
             return ssoCheck ? 'not-handled' : this.verifyCrmSession(state, ctx);
-        }
-
-        const tokenFromUrl = this.readTokenFromUrl(route);
-        if (tokenFromUrl) {
-            return this.completeLogin(tokenFromUrl, state, ctx);
         }
 
         // a pending bounce means we already redirected once without getting a token:
@@ -156,6 +158,24 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
         const url = new URL(window.location.href);
         url.searchParams.delete(SSO_CHECK_PARAM);
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+
+    /**
+     * Exchange the token when there is no session, when it was issued for another
+     * user, or when the current session of the same user was not opened through SSO
+     * (a session created before the SSO marker existed).
+     */
+    private shouldExchangeToken(token: string, ctx: IAuthPluginContext): boolean {
+        if (!ctx.userService.isLogged()) {
+            return true;
+        }
+        try {
+            const sub = (jwtDecode(token) as any)?.sub;
+            const stored: any = ctx.userService.user;
+            return !!sub && (sub !== this.currentEmail() || stored?.sso !== true);
+        } catch (error) {
+            return false;
+        }
     }
 
     private readTokenFromUrl(route: ActivatedRouteSnapshot): string | null {

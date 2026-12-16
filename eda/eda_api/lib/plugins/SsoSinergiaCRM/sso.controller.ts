@@ -112,6 +112,10 @@ export class SsoController {
 
             const sessionUser: any = user.toObject ? user.toObject() : user;
             sessionUser.password = ':)';
+            // Kept inside the user payload (not as a top-level claim): the token
+            // refresh re-signs only this object, so the UI can still tell an SSO
+            // session apart after a refresh, and it goes away on logout.
+            sessionUser.sso = true;
 
             const sessionToken = jwt.sign(
                 {
@@ -123,7 +127,8 @@ export class SsoController {
                 { expiresIn: SESSION_EXPIRES_IN }
             );
 
-            insertServerLog(req, 'info', 'newLogin', sessionUser.name?.toString() || payload.sub, 'sso');
+            // Mark the origin in the audit log so CRM logins can be told apart from local ones.
+            insertServerLog(req, 'info', 'newLogin', sessionUser.name?.toString() || payload.sub, 'from SCRM');
 
             return res.status(200).json({ user: sessionUser, token: sessionToken, id: user._id });
         } catch (error) {
