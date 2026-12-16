@@ -193,6 +193,9 @@ export class GlobalFilterComponent implements OnInit {
             });
         }
 
+        // Reset before recalculating: if no filter remains visible, the button must not be shown.
+        this.filterButtonVisibility.public = false;
+        this.filterButtonVisibility.readOnly = false;
         myFilters.forEach(a => {
             if (a.visible == "public") {
                 this.filterButtonVisibility.public = true;
@@ -528,6 +531,17 @@ export class GlobalFilterComponent implements OnInit {
         }
 
 
+        // Only panels gaining or losing this filter need their query re-run.
+        let affectedPanelIds: Set<string> | undefined;
+        if (apply && this.globalFilter) {
+            affectedPanelIds = new Set<string>(this.globalFilter.panelList || []);
+            this.dashboard.edaPanels.forEach(panel => {
+                if (panel.globalFilters.some((f: any) => f.filter_id === this.globalFilter.id)) {
+                    affectedPanelIds.add(panel.panel.id);
+                }
+            });
+        }
+
         if (apply) {
             // Adding, editing or removing a report filter changes the report
             this.dashboardService.setNotSaved(true);
@@ -616,7 +630,35 @@ export class GlobalFilterComponent implements OnInit {
 
         this.globalFilter = undefined;
         this.cdr.detectChanges();
-        this.dashboard.refreshPanels();
+        // Cancel discards everything above, so nothing changed ==> panel not re-querying.
+        if (apply) {
+            this.dashboard.refreshPanels(affectedPanelIds);
+        }
+    }
+
+    /**
+     * Applies the filter order chosen by drag & drop in the filter dialog.
+     * The filter bar renders this array, and saving the report persists it in this order.
+     */
+    public applyFilterOrder(ordered: any[]): void {
+        if (!ordered?.length) return;
+
+        const reordered = [];
+        for (const filter of ordered) {
+            const match = this.globalFilters.find((gf: any) => gf.id === filter.id);
+            if (match) reordered.push(match);
+        }
+
+        // Keep any filter that was not part of the dialog list (e.g. just created) at the end
+        for (const gf of this.globalFilters) {
+            if (!reordered.includes(gf)) reordered.push(gf);
+        }
+
+        const orderChanged = reordered.some((gf, index) => gf !== this.globalFilters[index]);
+        if (orderChanged) {
+            this.globalFilters = reordered;
+            this.dashboardService.setNotSaved(true);
+        }
     }
 
     public deleteFilterEvent(event: any) {
@@ -894,6 +936,8 @@ export class GlobalFilterComponent implements OnInit {
                 if (restrictedFilter) {
                     restrictedFilter.visible = 'hidden';
                     restrictedFilter.data = false;
+                    // Recalculate button visibility in case this was the last visible filter
+                    this.setFilterButtonVisibilty();
                 }
             }
             

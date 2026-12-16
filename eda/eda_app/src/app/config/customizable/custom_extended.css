@@ -697,6 +697,17 @@ app-main-left-sidebar ul > li:has(> .sidebar-submenu-link eda-icon svg path[d*="
   display: none !important;
 }
 
+/* ─── Side menu: hide the "Gestión de email" entry ────────────────────────
+   SinergiaDA does not expose the core SMTP/Gmail settings section: the route
+   itself is neutralized by the email-settings-sda page plugin, which replaces
+   admin/email-settings with a redirect to /home. The submenu items are
+   rendered as buttons (not links), so the entry is targeted through its
+   at-symbol icon's SVG path, which is language-independent (the icon is used
+   nowhere else in the app). */
+app-main-left-sidebar ul > li:has(> .sidebar-submenu-link eda-icon svg path[d*="M16.5 12a4.5"]) {
+  display: none !important;
+}
+
 /* ─── Profile: hide "Guardar cambios" for SinergiaCRM-managed users ───────
    When the account is managed by SinergiaCRM the page shows the amber locked
    banner (border-amber-300) and the profile is read-only, so the save button
@@ -790,4 +801,18 @@ main.flex-grow:has(#myDashboard) {
   transform: scaleX(0.85) !important;
   transform-origin: left center !important;
   margin-right: -15% !important;
+}
+
+/* ─── Query editor: show the full field name in the column and filter chips ──
+   The core component fixes the chip height at 2.5rem, so long names wrap onto a
+   second line and get clipped. Let the chip grow with its content instead. The
+   dialog is appended to body, so it is the scoping root; the presence of
+   .select-list identifies the query editor, and the sorting list reuses the
+   filter classes but must keep its own layout. */
+.p-dialog:has(.select-list) .select-list .select-box,
+.p-dialog:has(.select-list) .filter-list:not(#result-sorting-list) .select-box {
+  height: auto !important;
+  min-height: 2.5rem !important;
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
 }

@@ -1,1 +1,1 @@
-module.exports.SdaVersion = "3.0.0";
+module.exports.SdaVersion = "3.1.0";
