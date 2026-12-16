@@ -50,6 +50,7 @@ export class ChartDialogComponent {
     public showPredictionLines: boolean = false;
     public chartLegend: boolean = true;
     public showGridLines: boolean = true;
+    public showAsPie: boolean = false;
     public showPredictionDialog: boolean = false;
     public predictionMethod: string = 'Arima';
     public selectedPalette: { name: string; paleta: any } | null = null;
@@ -88,6 +89,7 @@ export class ChartDialogComponent {
         addComparative: boolean;
         chartLegend: boolean;
         showGridLines: boolean;
+        showAsPie: boolean;
     };
 
     public drops = {
@@ -149,6 +151,7 @@ export class ChartDialogComponent {
         this.addComparative = this.controller.params.config.config.getConfig()['addComparative'] || false;
         this.chartLegend = this.controller.params.config.config.getConfig()['chartLegend'] ?? true;
         this.showGridLines = this.controller.params.config.config.getConfig()['showGridLines'] ?? true;
+        this.showAsPie = this.controller.params.config.config.getConfig()['showAsPie'] ?? false;
 
         // NEW: Save original label values
         this.originalLabelValues = {
@@ -161,7 +164,8 @@ export class ChartDialogComponent {
             numberOfColumns: this.numberOfColumns,
             addComparative: this.addComparative,
             chartLegend: this.chartLegend,
-            showGridLines: this.showGridLines
+            showGridLines: this.showGridLines,
+            showAsPie: this.showAsPie
         };
 
         this.oldChart = _.cloneDeep(this.controller.params.chart);
@@ -456,6 +460,20 @@ export class ChartDialogComponent {
         let c: ChartConfig = properties.config;
         let config: any = c.getConfig();
         config.showGridLines = this.showGridLines;
+
+        properties.config = c;
+        this.panelChartConfig = new PanelChart(this.panelChartConfig);
+        setTimeout(_ => {
+            this.chart = this.panelChartComponent.componentRef.instance.inject;
+            this.load();
+        });
+    }
+
+    setShowAsPie() {
+        const properties = this.panelChartConfig;
+        let c: ChartConfig = properties.config;
+        let config: any = c.getConfig();
+        config.showAsPie = this.showAsPie;
 
         properties.config = c;
         this.panelChartConfig = new PanelChart(this.panelChartConfig);
@@ -927,6 +945,7 @@ export class ChartDialogComponent {
         this.chart.numberOfColumns = this.numberOfColumns;
         this.chart.chartLegend = this.chartLegend;
         this.chart['showGridLines'] = this.showGridLines;
+        this.chart['showAsPie'] = this.showAsPie;
 
         // Save in config too (for persistence)
         this.controller.params.config.config.getConfig()['addTrend'] = this.addTrend;
@@ -940,6 +959,7 @@ export class ChartDialogComponent {
         this.controller.params.config.config.getConfig()['addComparative'] = this.addComparative;
         this.controller.params.config.config.getConfig()['chartLegend'] = this.chartLegend;
         this.controller.params.config.config.getConfig()['showGridLines'] = this.showGridLines;
+        this.controller.params.config.config.getConfig()['showAsPie'] = this.showAsPie;
 
         // Save colored bars config
         const coloredBarsConfig = {
@@ -974,6 +994,7 @@ export class ChartDialogComponent {
         this.addComparative = this.originalLabelValues.addComparative;
         this.chartLegend = this.originalLabelValues.chartLegend;
         this.showGridLines = this.originalLabelValues.showGridLines;
+        this.showAsPie = this.originalLabelValues.showAsPie;
 
         // Restore in config
         this.controller.params.config.config.getConfig()['addTrend'] = this.originalLabelValues.addTrend;
@@ -986,6 +1007,7 @@ export class ChartDialogComponent {
         this.controller.params.config.config.getConfig()['addComparative'] = this.originalLabelValues.addComparative;
         this.controller.params.config.config.getConfig()['chartLegend'] = this.originalLabelValues.chartLegend;
         this.controller.params.config.config.getConfig()['showGridLines'] = this.originalLabelValues.showGridLines;
+        this.controller.params.config.config.getConfig()['showAsPie'] = this.originalLabelValues.showAsPie;
         this.controller.params.config.config.getConfig()['assignedColors'] = this.assignedColors = _.cloneDeep(this.originalAssignedColors);
         this.controller.params.config.config.getConfig()['uniqueBarColors'] = this.uniqueBarColors = _.cloneDeep(this.originalUniqueBarColors);
     }

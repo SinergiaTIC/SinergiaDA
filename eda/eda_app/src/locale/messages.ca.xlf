@@ -3786,6 +3786,14 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Muestra u oculta las líneas guía del gráfico</source>
         <target>Mostra o amaga les línies guia del gràfic</target>
       </trans-unit>
+      <trans-unit id="showAsPie">
+        <source>Mostrar como quesito</source>
+        <target>Mostra com a quesito</target>
+      </trans-unit>
+      <trans-unit id="showAsPieOptionDescription">
+        <source>Muestra el gráfico de tipo donut como quesito, sin hueco central</source>
+        <target>Mostra el gràfic de tipus donut com a quesito, sense forat central</target>
+      </trans-unit>
       <trans-unit id="histogramColum">
         <source>Columnas</source>
         <target>Columnes</target>
