@@ -1,4 +1,14 @@
-import * as tf from '@tensorflow/tfjs';
+import type * as TensorFlowTypes from '@tensorflow/tfjs';
+
+let tensorflowModule: typeof import('@tensorflow/tfjs');
+
+// Lazy-load TensorFlow.js on first prediction to keep it out of startup memory.
+// Every method that uses tf must obtain it from here, so a load failure surfaces
+// as a normal error in that method and the forecast fallbacks keep working.
+function loadTensorflow(): typeof import('@tensorflow/tfjs') {
+    if (!tensorflowModule) tensorflowModule = require('@tensorflow/tfjs');
+    return tensorflowModule;
+}
 
 export class TensorflowService {
 
@@ -8,27 +18,27 @@ export class TensorflowService {
      */
     static async forecast(dataset: number[], steps: number, tfParams?: {epochs: number, lookback: number, learningRate: number}, referenceDatasets?: number[][]): Promise<number[]> {
         console.log('\n╔══════════════════════════════════════════════════════════');
-        console.log('║  TENSORFLOW FORECAST — INICIO');
+        console.log('║  TENSORFLOW FORECAST — START');
         console.log('╠══════════════════════════════════════════════════════════');
-        console.log(`║  Puntos en el dataset:   ${dataset.length}`);
-        console.log(`║  Steps a predecir:       ${steps}`);
-        console.log(`║  Columnas de referencia: ${referenceDatasets ? referenceDatasets.length : 0}`);
-        console.log(`║  Modo:                   ${tfParams ? 'MANUAL (params usuario)' : 'AUTOMÁTICO'}`);
+        console.log(`║  Dataset points:         ${dataset.length}`);
+        console.log(`║  Steps to forecast:      ${steps}`);
+        console.log(`║  Reference columns:      ${referenceDatasets ? referenceDatasets.length : 0}`);
+        console.log(`║  Mode:                   ${tfParams ? 'MANUAL (user params)' : 'AUTOMATIC'}`);
         if (tfParams) {
-            console.log(`║  Épocas (manual):        ${tfParams.epochs}`);
+            console.log(`║  Epochs (manual):        ${tfParams.epochs}`);
             console.log(`║  Lookback (manual):      ${tfParams.lookback}`);
             console.log(`║  Learning rate (manual): ${tfParams.learningRate}`);
         }
-        console.log(`║  Dataset (primeros 5):   [${dataset.slice(0, 5).join(', ')}${dataset.length > 5 ? ', ...' : ''}]`);
-        console.log(`║  Dataset (últimos 5):    [${dataset.slice(-5).join(', ')}]`);
+        console.log(`║  Dataset (first 5):      [${dataset.slice(0, 5).join(', ')}${dataset.length > 5 ? ', ...' : ''}]`);
+        console.log(`║  Dataset (last 5):       [${dataset.slice(-5).join(', ')}]`);
         console.log('╚══════════════════════════════════════════════════════════\n');
 
         if (!Array.isArray(dataset) || dataset.length < 4) {
-            throw new Error('Dataset insuficiente para predicción (mínimo 4 valores)');
+            throw new Error('Insufficient dataset for forecasting (minimum 4 values)');
         }
 
         if (dataset.some(v => !isFinite(v) || isNaN(v))) {
-            throw new Error('Dataset contiene valores inválidos');
+            throw new Error('Dataset contains invalid values');
         }
 
         // Con params manuales: LSTM directo, sin fallback
@@ -40,11 +50,11 @@ export class TensorflowService {
         try {
             return await TensorflowService.lstmForecast(dataset, steps, undefined, referenceDatasets);
         } catch (err) {
-            console.warn('\n⚠️  LSTM falló, usando red densa como fallback:', (err as Error).message);
+            console.warn('\n⚠️  LSTM failed, falling back to dense network:', (err as Error).message);
             try {
                 return await TensorflowService.denseForecast(dataset, steps);
             } catch (err2) {
-                console.warn('\n⚠️  Red densa falló, usando tendencia lineal:', (err2 as Error).message);
+                console.warn('\n⚠️  Dense network failed, falling back to linear trend:', (err2 as Error).message);
                 return TensorflowService.linearFallback(dataset, steps);
             }
         }
@@ -65,6 +75,7 @@ export class TensorflowService {
         tfParams?: {epochs: number, lookback: number, learningRate: number},
         referenceDatasets?: number[][]
     ): Promise<number[]> {
+        const tf = loadTensorflow();
         console.log('\n┌─────────────────────────────────────────────────────────');
         console.log('│  LSTM FORECAST');
         console.log('└─────────────────────────────────────────────────────────');
@@ -72,7 +83,7 @@ export class TensorflowService {
         const useMultivariate = referenceDatasets && referenceDatasets.length > 0;
         const numFeatures = 1 + (useMultivariate ? referenceDatasets!.length : 0);
 
-        console.log(`\n[1/7] MODO: ${useMultivariate ? `MULTIVARIANTE (${numFeatures} features: target + ${referenceDatasets!.length} refs)` : 'UNIVARIANTE (1 feature: solo target)'}`);
+        console.log(`\n[1/7] MODE: ${useMultivariate ? `MULTIVARIATE (${numFeatures} features: target + ${referenceDatasets!.length} refs)` : 'UNIVARIATE (1 feature: target only)'}`);
 
         // ── NORMALIZACIÓN ──────────────────────────────────────────────
         const { normalized: normTarget, min, max } = TensorflowService.normalize(dataset);
@@ -80,26 +91,26 @@ export class TensorflowService {
             ? referenceDatasets!.map(ref => TensorflowService.normalize(ref).normalized)
             : [];
 
-        console.log('\n[2/7] NORMALIZACIÓN (min-max → rango [0, 1])');
-        console.log(`  TARGET  min=${min}  max=${max}  rango=${max - min}`);
-        console.log(`  fórmula: valor_norm = (valor - min) / (max - min)`);
-        console.log(`  normalizados (primeros 5): [${normTarget.slice(0, 5).map(v => v.toFixed(4)).join(', ')}${normTarget.length > 5 ? ', ...' : ''}]`);
-        console.log(`  normalizados (últimos 5):  [${normTarget.slice(-5).map(v => v.toFixed(4)).join(', ')}]`);
+        console.log('\n[2/7] NORMALIZATION (min-max → range [0, 1])');
+        console.log(`  TARGET  min=${min}  max=${max}  range=${max - min}`);
+        console.log(`  formula: norm_value = (value - min) / (max - min)`);
+        console.log(`  normalized (first 5): [${normTarget.slice(0, 5).map(v => v.toFixed(4)).join(', ')}${normTarget.length > 5 ? ', ...' : ''}]`);
+        console.log(`  normalized (last 5):  [${normTarget.slice(-5).map(v => v.toFixed(4)).join(', ')}]`);
         if (useMultivariate) {
             referenceDatasets!.forEach((refOrig, i) => {
                 const refMin = Math.min(...refOrig);
                 const refMax = Math.max(...refOrig);
-                console.log(`  REF[${i}]  min=${refMin}  max=${refMax}  rango=${refMax - refMin}`);
-                console.log(`         normalizados (últimos 5): [${normRefs[i].slice(-5).map(v => v.toFixed(4)).join(', ')}]`);
+                console.log(`  REF[${i}]  min=${refMin}  max=${refMax}  range=${refMax - refMin}`);
+                console.log(`         normalized (last 5): [${normRefs[i].slice(-5).map(v => v.toFixed(4)).join(', ')}]`);
             });
         }
 
         // ── CORRELACIÓN Y FILTRADO DE REFERENCIAS ─────────────────────
         const pearsonValues: number[] = [];
         if (useMultivariate) {
-            console.log('\n[2b/7] CORRELACION DE ATRIBUTOS DE REFERENCIA');
-            console.log('  Correlacion de Pearson con el TARGET:');
-            console.log('  (-1 = inversa total | 0 = sin relacion | +1 = directa total)');
+            console.log('\n[2b/7] REFERENCE ATTRIBUTE CORRELATION');
+            console.log('  Pearson correlation with TARGET:');
+            console.log('  (-1 = fully inverse | 0 = no relation | +1 = fully direct)');
             console.log('  ─────────────────────────────────────────────────────────────');
 
             const targetMean = dataset.reduce((a, b) => a + b, 0) / dataset.length;
@@ -117,22 +128,22 @@ export class TensorflowService {
                 pearsonValues.push(pearson);
 
                 const absP = Math.abs(pearson);
-                const strength = absP >= 0.7 ? 'ALTA' : absP >= 0.4 ? 'MODERADA' : absP >= 0.15 ? 'BAJA' : 'MUY BAJA';
-                const warning  = absP < 0.15 ? '  << correlacion muy baja, puede aportar ruido' : '';
+                const strength = absP >= 0.7 ? 'HIGH' : absP >= 0.4 ? 'MODERATE' : absP >= 0.15 ? 'LOW' : 'VERY LOW';
+                const warning  = absP < 0.15 ? '  << very low correlation, may add noise' : '';
 
                 console.log(`  REF[${i}]  Pearson = ${pearson.toFixed(4)}  |  ${strength}${warning}`);
 
                 const showN = Math.min(8, n);
                 const targetLast = dataset.slice(-showN);
                 const refLast    = refOrig.slice(-showN);
-                console.log(`         Ultimos ${showN} pares (target | ref[${i}]):`);
+                console.log(`         Last ${showN} pairs (target | ref[${i}]):`);
                 targetLast.forEach((tv, idx) => {
                     console.log(`           [${idx + 1}]  ${tv}  |  ${refLast[idx]}`);
                 });
             });
 
             console.log('  ─────────────────────────────────────────────────────────────');
-            console.log(`  Todas las referencias entran al modelo. Atributos con correlacion baja pueden aportar ruido.`);
+            console.log(`  All references are fed into the model. Low-correlation attributes may add noise.`);
         }
 
 
@@ -144,21 +155,21 @@ export class TensorflowService {
         const windowSizeRaw = windowSize;
         windowSize = Math.min(windowSize, Math.max(2, normTarget.length - steps - 1));
 
-        console.log('\n[3/7] WINDOW SIZE (ventana de entrada al modelo)');
+        console.log('\n[3/7] WINDOW SIZE (model input window)');
         if (tfParams?.lookback) {
-            console.log(`  lookback manual:             ${tfParams.lookback}`);
-            console.log(`  limitado a dataset.length-1: min(${tfParams.lookback}, ${normTarget.length - 1}) = ${windowSizeRaw}`);
+            console.log(`  manual lookback:             ${tfParams.lookback}`);
+            console.log(`  capped at dataset.length-1:  min(${tfParams.lookback}, ${normTarget.length - 1}) = ${windowSizeRaw}`);
         } else {
-            console.log(`  cálculo auto:               min(max(5, floor(${normTarget.length}/10)), 60)`);
+            console.log(`  auto calculation:           min(max(5, floor(${normTarget.length}/10)), 60)`);
             console.log(`                            = min(max(5, ${Math.floor(normTarget.length / 10)}), 60) = ${windowSizeRaw}`);
         }
-        console.log(`  ajuste para tener al menos 1 muestra de entrenamiento:`);
+        console.log(`  adjusted to keep at least 1 training sample:`);
         console.log(`    max(2, dataset.length - steps - 1) = max(2, ${normTarget.length} - ${steps} - 1) = ${Math.max(2, normTarget.length - steps - 1)}`);
         console.log(`    windowSize final = min(${windowSizeRaw}, ${Math.max(2, normTarget.length - steps - 1)}) = ${windowSize}`);
 
         if (normTarget.length < windowSize + steps + 1) {
-            console.log(`\n❌ Dataset insuficiente: ${normTarget.length} < ${windowSize} + ${steps} + 1 = ${windowSize + steps + 1}`);
-            throw new Error('Dataset demasiado corto para predicción directa LSTM con los steps indicados');
+            console.log(`\n❌ Insufficient dataset: ${normTarget.length} < ${windowSize} + ${steps} + 1 = ${windowSize + steps + 1}`);
+            throw new Error('Dataset too short for direct LSTM forecasting with the requested steps');
         }
 
         // ── VENTANAS DE ENTRENAMIENTO ──────────────────────────────────
@@ -176,17 +187,17 @@ export class TensorflowService {
             ys.push(normTarget.slice(i + windowSize, i + windowSize + steps));
         }
 
-        console.log('\n[4/7] MUESTRAS DE ENTRENAMIENTO');
-        console.log(`  loop: i = 0 hasta ${normTarget.length} - ${windowSize} - ${steps} = ${normTarget.length - windowSize - steps}`);
-        console.log(`  total muestras generadas: ${xs.length}`);
-        console.log(`  shape input tensor:  [${xs.length}, ${windowSize}, ${numFeatures}]  (muestras × timesteps × features)`);
-        console.log(`  shape output tensor: [${xs.length}, ${steps}]  (muestras × steps a predecir)`);
+        console.log('\n[4/7] TRAINING SAMPLES');
+        console.log(`  loop: i = 0 to ${normTarget.length} - ${windowSize} - ${steps} = ${normTarget.length - windowSize - steps}`);
+        console.log(`  total samples generated: ${xs.length}`);
+        console.log(`  shape input tensor:  [${xs.length}, ${windowSize}, ${numFeatures}]  (samples × timesteps × features)`);
+        console.log(`  shape output tensor: [${xs.length}, ${steps}]  (samples × steps to forecast)`);
         if (xs.length > 0) {
-            console.log(`  muestra[0] input  (normalizados): ${JSON.stringify(xs[0].map(v => v.map(x => +x.toFixed(4))))}`);
-            console.log(`  muestra[0] target (normalizados): [${ys[0].map(v => v.toFixed(4)).join(', ')}]`);
+            console.log(`  sample[0] input  (normalized): ${JSON.stringify(xs[0].map(v => v.map(x => +x.toFixed(4))))}`);
+            console.log(`  sample[0] target (normalized): [${ys[0].map(v => v.toFixed(4)).join(', ')}]`);
             if (xs.length > 1) {
-                console.log(`  muestra[${xs.length - 1}] input  (normalizados): ${JSON.stringify(xs[xs.length - 1].map(v => v.map(x => +x.toFixed(4))))}`);
-                console.log(`  muestra[${xs.length - 1}] target (normalizados): [${ys[ys.length - 1].map(v => v.toFixed(4)).join(', ')}]`);
+                console.log(`  sample[${xs.length - 1}] input  (normalized): ${JSON.stringify(xs[xs.length - 1].map(v => v.map(x => +x.toFixed(4))))}`);
+                console.log(`  sample[${xs.length - 1}] target (normalized): [${ys[ys.length - 1].map(v => v.toFixed(4)).join(', ')}]`);
             }
         }
 
@@ -208,26 +219,26 @@ export class TensorflowService {
         const epochsAuto       = Math.min(300, Math.max(50, Math.ceil(500 / stepsPerEpoch)));
         const epochs           = tfParams?.epochs || epochsAuto;
 
-        console.log('\n[5/7] ARQUITECTURA Y ENTRENAMIENTO');
-        console.log(`  Capa 1: LSTM(units=${lstmUnits}, inputShape=[${windowSize}, ${numFeatures}])`);
-        console.log(`  Capa 2: Dropout(rate=0.2)  ← evita overfitting (ambos modos)`);
+        console.log('\n[5/7] ARCHITECTURE AND TRAINING');
+        console.log(`  Layer 1: LSTM(units=${lstmUnits}, inputShape=[${windowSize}, ${numFeatures}])`);
+        console.log(`  Layer 2: Dropout(rate=0.2)  ← prevents overfitting (both modes)`);
         if (tfParams) {
-            console.log(`  Capa 3: Dense(units=32, activation=relu)  ← capa extra por params manuales`);
-            console.log(`  Capa 4: Dense(units=${steps})  ← salida directa (${steps} valores a la vez)`);
+            console.log(`  Layer 3: Dense(units=32, activation=relu)  ← extra layer for manual params`);
+            console.log(`  Layer 4: Dense(units=${steps})  ← direct output (${steps} values at once)`);
         } else {
-            console.log(`  Capa 3: Dense(units=${steps})  ← salida directa (${steps} valores a la vez)`);
+            console.log(`  Layer 3: Dense(units=${steps})  ← direct output (${steps} values at once)`);
         }
         console.log(`  Optimizer:  Adam(lr=${learningRate})`);
         console.log(`  Loss:       MSE (Mean Squared Error)`);
         if (tfParams?.epochs) {
-            console.log(`  Épocas:     ${epochs}  ← manual`);
+            console.log(`  Epochs:     ${epochs}  ← manual`);
         } else {
-            console.log(`  Épocas:     ${epochs}  ← auto corregido:`);
+            console.log(`  Epochs:     ${epochs}  ← auto (corrected):`);
             console.log(`              stepsPerEpoch = ceil(${xs.length}/${batchSize}) = ${stepsPerEpoch}`);
             console.log(`              epochs = min(300, max(50, ceil(500/${stepsPerEpoch}))) = ${epochsAuto}`);
         }
-        console.log(`  Batch size: ${batchSize}  ← min(32, ${xs.length} muestras)`);
-        console.log(`  Early stopping: patience=${patience}  ← para cuando el loss no mejora en ${patience} épocas consecutivas`);
+        console.log(`  Batch size: ${batchSize}  ← min(32, ${xs.length} samples)`);
+        console.log(`  Early stopping: patience=${patience}  ← stops when loss does not improve for ${patience} consecutive epochs`);
 
         // Seed fijo → resultados reproducibles entre ejecuciones
         const SEED = 42;
@@ -256,7 +267,7 @@ export class TensorflowService {
 
         const earlyStop = tf.callbacks.earlyStopping({ monitor: 'loss', patience, verbose: 0 });
 
-        console.log(`\n  Entrenando...`);
+        console.log(`\n  Training...`);
         const history = await model.fit(inputTensor, outputTensor, {
             epochs,
             batchSize,
@@ -271,12 +282,12 @@ export class TensorflowService {
         const firstLoss     = losses[0];
         const lastLoss      = losses[actualEpochs - 1];
 
-        console.log(`  Épocas ejecutadas:  ${actualEpochs}/${epochs}${stoppedEarly ? `  ← early stopping activado en época ${actualEpochs}` : '  (completadas)'}`);
-        console.log(`  Loss inicial (época 1):         ${firstLoss.toFixed(6)}`);
-        console.log(`  Loss final   (época ${actualEpochs}): ${lastLoss.toFixed(6)}`);
-        console.log(`  Reducción de loss:              ${((1 - lastLoss / firstLoss) * 100).toFixed(1)}%`);
+        console.log(`  Epochs run:         ${actualEpochs}/${epochs}${stoppedEarly ? `  ← early stopping triggered at epoch ${actualEpochs}` : '  (completed)'}`);
+        console.log(`  Initial loss (epoch 1):         ${firstLoss.toFixed(6)}`);
+        console.log(`  Final loss   (epoch ${actualEpochs}): ${lastLoss.toFixed(6)}`);
+        console.log(`  Loss reduction:                 ${((1 - lastLoss / firstLoss) * 100).toFixed(1)}%`);
         if (stoppedEarly) {
-            console.log(`  ℹ️  El modelo convergió antes de llegar al máximo de épocas — buena señal.`);
+            console.log(`  ℹ️  The model converged before reaching the max epochs — good sign.`);
         }
 
         // ── VENTANA FINAL (DATOS REALES) ───────────────────────────────
@@ -286,9 +297,9 @@ export class TensorflowService {
             return vec;
         });
 
-        console.log('\n[6/7] VENTANA DE PREDICCIÓN (última ventana de datos REALES)');
-        console.log(`  Tamaño de la ventana: ${windowSize} timesteps`);
-        console.log(`  ⚠️  Esta es la ÚNICA entrada al modelo — no se usa ninguna predicción previa`);
+        console.log('\n[6/7] FORECAST WINDOW (last window of REAL data)');
+        console.log(`  Window size: ${windowSize} timesteps`);
+        console.log(`  ⚠️  This is the ONLY model input — no previous prediction is used`);
         console.log(`\n  Timestep │ TARGET (real)  TARGET (norm)${useMultivariate ? referenceDatasets!.map((_, i) => `  REF[${i}] (real)  REF[${i}] (norm)`).join('') : ''}`);
         console.log(`  ${'─'.repeat(useMultivariate ? 60 + referenceDatasets!.length * 30 : 40)}`);
         const targetWindow = dataset.slice(-windowSize);
@@ -306,22 +317,22 @@ export class TensorflowService {
             console.log(row);
         });
         if (useMultivariate) {
-            console.log(`\n  Cada fila es un vector de entrada: [target_norm${referenceDatasets!.map((_, i) => `, ref[${i}]_norm`).join('')}]`);
-            console.log(`  El modelo recibe ${windowSize} vectores de ${numFeatures} dimensiones → shape [1, ${windowSize}, ${numFeatures}]`);
+            console.log(`\n  Each row is an input vector: [target_norm${referenceDatasets!.map((_, i) => `, ref[${i}]_norm`).join('')}]`);
+            console.log(`  The model receives ${windowSize} vectors of ${numFeatures} dimensions → shape [1, ${windowSize}, ${numFeatures}]`);
         }
 
         // ── PREDICCIÓN ─────────────────────────────────────────────────
         const inputFinal = tf.tensor3d([lastWindow]);
-        const predTensor = model.predict(inputFinal) as tf.Tensor;
+        const predTensor = model.predict(inputFinal) as TensorFlowTypes.Tensor;
         const predictions = Array.from(predTensor.dataSync());
         predTensor.dispose();
 
         // ── PESO DE ATRIBUTOS DE REFERENCIA (impacto por neutralización) ──
         if (useMultivariate) {
-            console.log('\n[6b/7] PESO DE ATRIBUTOS DE REFERENCIA');
-            console.log('  Método: neutralización — cada feature se reemplaza por 0.5 (punto medio normalizado)');
-            console.log('  y se mide el cambio absoluto medio en las predicciones respecto a la predicción base.');
-            console.log('  Un peso alto = el modelo depende mucho de ese atributo.\n');
+            console.log('\n[6b/7] REFERENCE ATTRIBUTE WEIGHT');
+            console.log('  Method: neutralization — each feature is replaced with 0.5 (normalized midpoint)');
+            console.log('  and the mean absolute change in predictions versus the baseline prediction is measured.');
+            console.log('  A high weight = the model relies heavily on that attribute.\n');
 
             const impacts: number[] = [];
             for (let ri = 0; ri < normRefs.length; ri++) {
@@ -331,7 +342,7 @@ export class TensorflowService {
                     return newVec;
                 });
                 const inputNeutralized = tf.tensor3d([windowNeutralized]);
-                const neutralTensor = model.predict(inputNeutralized) as tf.Tensor;
+                const neutralTensor = model.predict(inputNeutralized) as TensorFlowTypes.Tensor;
                 const neutralPred = Array.from(neutralTensor.dataSync());
                 inputNeutralized.dispose();
                 neutralTensor.dispose();
@@ -341,7 +352,7 @@ export class TensorflowService {
             }
 
             const totalImpact = impacts.reduce((a, b) => a + b, 0) || 1;
-            console.log('  Atributo   Impacto absoluto   Peso relativo   Visual');
+            console.log('  Attribute  Absolute impact    Relative weight Visual');
             console.log('  ────────────────────────────────────────────────────────');
             referenceDatasets!.forEach((_, ri) => {
                 const pct = (impacts[ri] / totalImpact * 100);
@@ -349,7 +360,7 @@ export class TensorflowService {
                 console.log(`  REF[${ri}]     ${impacts[ri].toFixed(6)}           ${pct.toFixed(1).padStart(5)}%   ${bar}`);
             });
             console.log('  ────────────────────────────────────────────────────────');
-            console.log('  ℹ️  Peso relativo: % del impacto total sobre la predicción final.');
+            console.log('  ℹ️  Relative weight: % of the total impact on the final prediction.');
         }
 
         inputFinal.dispose();
@@ -357,34 +368,34 @@ export class TensorflowService {
         outputTensor.dispose();
         model.dispose();
 
-        console.log('\n[7/7] RESULTADOS');
-        console.log(`  Predicciones RAW (normalizadas, espacio [0,1]):`);
+        console.log('\n[7/7] RESULTS');
+        console.log(`  RAW predictions (normalized, [0,1] space):`);
         console.log(`    [${predictions.map(v => v.toFixed(6)).join(', ')}]`);
 
         const denormalized = TensorflowService.denormalize(predictions, min, max);
-        console.log(`\n  Desnormalización: pred_real = pred_norm × (${max} - ${min}) + ${min}`);
-        console.log(`  Predicciones desnormalizadas:`);
+        console.log(`\n  Denormalization: real_pred = norm_pred × (${max} - ${min}) + ${min}`);
+        console.log(`  Denormalized predictions:`);
         console.log(`    [${denormalized.map(v => v.toFixed(4)).join(', ')}]`);
 
         if (tfParams) {
             const final = denormalized.map(pred => Math.round(pred * 100) / 100);
-            console.log(`\n  Modo manual → SIN clipping aplicado`);
-            console.log(`  Predicciones finales:`);
+            console.log(`\n  Manual mode → NO clipping applied`);
+            console.log(`  Final predictions:`);
             console.log(`    [${final.join(', ')}]`);
             console.log('\n╔══════════════════════════════════════════════════════════');
-            console.log('║  TENSORFLOW FORECAST — FIN (LSTM, modo manual)');
+            console.log('║  TENSORFLOW FORECAST — END (LSTM, manual mode)');
             console.log('╚══════════════════════════════════════════════════════════\n');
             return final;
         }
 
         const validated = TensorflowService.validatePredictions(denormalized, dataset);
-        console.log(`\n  Modo automático → Clipping ±150% del rango histórico`);
-        console.log(`    límite inferior: ${Math.min(...dataset) - (Math.max(...dataset) - Math.min(...dataset)) * 1.5}`);
-        console.log(`    límite superior: ${Math.max(...dataset) + (Math.max(...dataset) - Math.min(...dataset)) * 1.5}`);
-        console.log(`  Predicciones finales (tras clipping):`);
+        console.log(`\n  Automatic mode → Clipping ±150% of the historical range`);
+        console.log(`    lower bound: ${Math.min(...dataset) - (Math.max(...dataset) - Math.min(...dataset)) * 1.5}`);
+        console.log(`    upper bound: ${Math.max(...dataset) + (Math.max(...dataset) - Math.min(...dataset)) * 1.5}`);
+        console.log(`  Final predictions (after clipping):`);
         console.log(`    [${validated.join(', ')}]`);
         console.log('\n╔══════════════════════════════════════════════════════════');
-        console.log('║  TENSORFLOW FORECAST — FIN (LSTM, modo automático)');
+        console.log('║  TENSORFLOW FORECAST — END (LSTM, automatic mode)');
         console.log('╚══════════════════════════════════════════════════════════\n');
         return validated;
     }
@@ -394,26 +405,27 @@ export class TensorflowService {
      * También incluye Dropout y Early Stopping.
      */
     private static async denseForecast(dataset: number[], steps: number): Promise<number[]> {
+        const tf = loadTensorflow();
         console.log('\n┌─────────────────────────────────────────────────────────');
         console.log('│  DENSE FORECAST (fallback 1)');
         console.log('└─────────────────────────────────────────────────────────');
 
         const { normalized, min, max } = TensorflowService.normalize(dataset);
 
-        console.log(`\n[1/5] NORMALIZACIÓN`);
-        console.log(`  min=${min}, max=${max}, rango=${max - min}`);
+        console.log(`\n[1/5] NORMALIZATION`);
+        console.log(`  min=${min}, max=${max}, range=${max - min}`);
 
         let windowSize = Math.min(Math.max(3, Math.floor(dataset.length / 10)), 40);
         const windowSizeRaw = windowSize;
         windowSize = Math.min(windowSize, Math.max(2, normalized.length - steps - 1));
 
         console.log(`\n[2/5] WINDOW SIZE`);
-        console.log(`  cálculo auto: min(max(3, floor(${dataset.length}/10)), 40) = ${windowSizeRaw}`);
-        console.log(`  ajuste:       min(${windowSizeRaw}, max(2, ${normalized.length}-${steps}-1)) = ${windowSize}`);
+        console.log(`  auto calc:    min(max(3, floor(${dataset.length}/10)), 40) = ${windowSizeRaw}`);
+        console.log(`  adjusted:     min(${windowSizeRaw}, max(2, ${normalized.length}-${steps}-1)) = ${windowSize}`);
 
         if (normalized.length < windowSize + steps + 1) {
-            console.log(`\n❌ Dataset insuficiente: ${normalized.length} < ${windowSize + steps + 1}`);
-            throw new Error('Dataset demasiado corto para red densa directa');
+            console.log(`\n❌ Insufficient dataset: ${normalized.length} < ${windowSize + steps + 1}`);
+            throw new Error('Dataset too short for direct dense network forecasting');
         }
 
         const xs: number[][] = [];
@@ -427,9 +439,9 @@ export class TensorflowService {
         const stepsPerEpoch = Math.ceil(xs.length / batchSize);
         const epochs        = Math.min(300, Math.max(50, Math.ceil(500 / stepsPerEpoch)));
 
-        console.log(`\n[3/5] MUESTRAS: ${xs.length}  shape input=[${xs.length},${windowSize}]  shape output=[${xs.length},${steps}]`);
-        console.log(`\n[4/5] ENTRENAMIENTO: Dense(16,relu) → Dropout(0.2) → Dense(8,relu) → Dense(${steps})`);
-        console.log(`  epochs=${epochs} (auto corregido)  early stopping patience=10`);
+        console.log(`\n[3/5] SAMPLES: ${xs.length}  shape input=[${xs.length},${windowSize}]  shape output=[${xs.length},${steps}]`);
+        console.log(`\n[4/5] TRAINING: Dense(16,relu) → Dropout(0.2) → Dense(8,relu) → Dense(${steps})`);
+        console.log(`  epochs=${epochs} (auto, corrected)  early stopping patience=10`);
 
         const inputTensor = tf.tensor2d(xs);
         const outputTensor = tf.tensor2d(ys);
@@ -456,15 +468,15 @@ export class TensorflowService {
 
         const losses       = history.history['loss'] as number[];
         const actualEpochs = losses.length;
-        console.log(`  Épocas ejecutadas: ${actualEpochs}/${epochs}${actualEpochs < epochs ? ' (early stopping)' : ''}`);
-        console.log(`  Loss inicial: ${losses[0].toFixed(6)}  →  Loss final: ${losses[actualEpochs - 1].toFixed(6)}`);
+        console.log(`  Epochs run: ${actualEpochs}/${epochs}${actualEpochs < epochs ? ' (early stopping)' : ''}`);
+        console.log(`  Initial loss: ${losses[0].toFixed(6)}  →  Final loss: ${losses[actualEpochs - 1].toFixed(6)}`);
 
         const lastWindow = normalized.slice(-windowSize);
-        console.log(`\n[5/5] VENTANA ENTRADA (normalizados): [${lastWindow.map(v => v.toFixed(4)).join(', ')}]`);
-        console.log(`  Datos reales correspondientes:        [${dataset.slice(-windowSize).join(', ')}]`);
+        console.log(`\n[5/5] INPUT WINDOW (normalized): [${lastWindow.map(v => v.toFixed(4)).join(', ')}]`);
+        console.log(`  Matching real data:               [${dataset.slice(-windowSize).join(', ')}]`);
 
         const input = tf.tensor2d([lastWindow]);
-        const pred = model.predict(input) as tf.Tensor;
+        const pred = model.predict(input) as TensorFlowTypes.Tensor;
         const predictions = Array.from(pred.dataSync());
 
         input.dispose();
@@ -476,9 +488,9 @@ export class TensorflowService {
         const denormalized = TensorflowService.denormalize(predictions, min, max);
         const validated    = TensorflowService.validatePredictions(denormalized, dataset);
 
-        console.log(`  Predicciones RAW (normalizadas):  [${predictions.map(v => v.toFixed(4)).join(', ')}]`);
-        console.log(`  Predicciones desnormalizadas:     [${denormalized.map(v => v.toFixed(4)).join(', ')}]`);
-        console.log(`  Predicciones finales (±150%):     [${validated.join(', ')}]`);
+        console.log(`  RAW predictions (normalized):     [${predictions.map(v => v.toFixed(4)).join(', ')}]`);
+        console.log(`  Denormalized predictions:         [${denormalized.map(v => v.toFixed(4)).join(', ')}]`);
+        console.log(`  Final predictions (±150%):        [${validated.join(', ')}]`);
 
         return validated;
     }
@@ -502,17 +514,17 @@ export class TensorflowService {
         const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
         const last  = dataset[dataset.length - 1];
 
-        console.log(`\n  Datos usados (últimos ${windowSize}): [${recentData.join(', ')}]`);
+        console.log(`\n  Data used (last ${windowSize}): [${recentData.join(', ')}]`);
         console.log(`  n=${n}, sumX=${sumX}, sumY=${sumY.toFixed(4)}, sumXY=${sumXY.toFixed(4)}, sumX2=${sumX2}`);
-        console.log(`  pendiente = (${n}×${sumXY.toFixed(4)} - ${sumX}×${sumY.toFixed(4)}) / (${n}×${sumX2} - ${sumX}²) = ${slope.toFixed(6)}`);
-        console.log(`  último valor real: ${last}`);
-        console.log(`  fórmula: predicción[i] = ${last} + ${slope.toFixed(6)} × (i+1)`);
+        console.log(`  slope = (${n}×${sumXY.toFixed(4)} - ${sumX}×${sumY.toFixed(4)}) / (${n}×${sumX2} - ${sumX}²) = ${slope.toFixed(6)}`);
+        console.log(`  last real value: ${last}`);
+        console.log(`  formula: prediction[i] = ${last} + ${slope.toFixed(6)} × (i+1)`);
 
         const result = Array.from({ length: steps }, (_, i) => Math.round((last + slope * (i + 1)) * 100) / 100);
 
-        console.log(`  Predicciones: [${result.join(', ')}]`);
+        console.log(`  Predictions: [${result.join(', ')}]`);
         console.log('\n╔══════════════════════════════════════════════════════════');
-        console.log('║  TENSORFLOW FORECAST — FIN (linear fallback)');
+        console.log('║  TENSORFLOW FORECAST — END (linear fallback)');
         console.log('╚══════════════════════════════════════════════════════════\n');
 
         return result;
