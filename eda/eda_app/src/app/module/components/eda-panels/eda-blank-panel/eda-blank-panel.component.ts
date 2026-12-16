@@ -28,7 +28,7 @@ import { DynamicTextConfig } from './panel-charts/chart-configuration-models/dyn
 import { LinkedDashboardProps } from '@eda/components/eda-panels/eda-blank-panel/link-dashboards/link-dashboard-props';
 // Eda Services
 import { EdaChartType, FilterType, OrdenationType} from '@eda/services/service.index';
-import { DashboardService, ChartUtilsService, AlertService, SpinnerService, FileUtiles, QueryBuilderService, UserService } from '@eda/services/service.index';
+import { DashboardService, ChartUtilsService, AlertService, SpinnerService, FileUtiles, QueryBuilderService, UserService, PanelLoadQueueService } from '@eda/services/service.index';
 import { GroupService } from '../../../../services/api/group.service';
 import { QueryService } from '@eda/services/api/query.service';
 import { IaFormStateService } from '@eda/services/shared/IaFormState.service'; 
@@ -353,6 +353,11 @@ export class EdaBlankPanelComponent implements OnInit, AfterViewChecked {
     private route = inject(ActivatedRoute);
     private formBuilder = inject(UntypedFormBuilder);
     private iaFormStateService = inject(IaFormStateService);
+    private panelLoadQueue = inject(PanelLoadQueueService);
+    /** Resolves when the panel's first query has finished (or failed). */
+    public initialLoad: Promise<void> | null = null;
+    /** True from ngOnInit until the first query finishes; filter refreshes skip the panel meanwhile. */
+    public initialLoadPending = false;
 
     public editingTitle: boolean = false;
     public promptAvailable = computed(() => this.iaFormStateService.formData().AVAILABLE);
@@ -433,7 +438,8 @@ export class EdaBlankPanelComponent implements OnInit, AfterViewChecked {
                 this.sqlOriginTable = firstField ? this.sqlOriginTables.find(t => t.value === firstField.table_id) : undefined;
                 this.cdr.detectChanges();
             }
-            this.loadChartsData(this.panel.content);
+            this.initialLoadPending = true;
+            this.initialLoad = this.loadChartsData(this.panel.content).finally(() => this.initialLoadPending = false);
             this.dynamicFilters = this.panel.content.dynamicFilters ?? true;
             this.resultSortingColumns = this.panel.content.resultSortingColumns ?? [];
             } catch(e){
@@ -672,6 +678,11 @@ public tableNodeExpand(event: any): void {
         return out;
     }
 
+    /** Saved query with the live global filters, so a panel that loads later uses the current selection. */
+    private withLiveGlobalFilters(query: any): any {
+        return { ...query, query: { ...query.query, filters: this.mergeFilters(query.query.filters, this.globalFilters) } };
+    }
+
     public async setTablesData()  {
         await this.setPanelDataSource();
 
@@ -722,7 +733,18 @@ public tableNodeExpand(event: any): void {
 
             const hasNavChildren = this.currentQuery.some((col: any) => col.downChild);
             const queryToRun = hasNavChildren ? QueryUtils.initEdaQuery(this) : panelContent.query;
-            const response = await QueryUtils.switchAndRun(this, queryToRun);
+            const rank = this.dashboard.panels.filter((p: any) => !!p.content?.query?.query
+                && (p.y < this.panel.y || (p.y === this.panel.y && p.x < this.panel.x))).length;
+            const visible = await this.panelLoadQueue.waitUntilVisible(this.elRef.nativeElement, rank);
+            if (!visible) return;
+            const release = await this.panelLoadQueue.acquire(this.panel.y, this.panel.x);
+            if (!release) return;
+            let response;
+            try {
+                response = await QueryUtils.switchAndRun(this, hasNavChildren ? queryToRun : this.withLiveGlobalFilters(queryToRun));
+            } finally {
+                release();
+            }
             
             const [labels, values] = response;
             

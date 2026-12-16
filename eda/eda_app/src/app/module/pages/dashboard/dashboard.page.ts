@@ -10,7 +10,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { MenuModule } from 'primeng/menu';
 import { MessageModule } from 'primeng/message';
 import { CompactType, DisplayGrid, GridsterComponent, GridsterConfig, GridsterItem, GridsterItemComponent, GridType } from 'angular-gridster2';
-import { AlertService, DashboardService, FileUtiles, GlobalFiltersService, StyleProviderService, IGroup, DashboardStyles, ChartUtilsService, UserService } from '@eda/services/service.index';
+import { AlertService, DashboardService, FileUtiles, GlobalFiltersService, StyleProviderService, IGroup, DashboardStyles, ChartUtilsService, UserService, PanelLoadQueueService } from '@eda/services/service.index';
 import { EdaPanel, EdaPanelType, InjectEdaPanel } from '@eda/models/model.index';
 import { DashboardSidebarComponent } from './dashboard-sidebar/dashboard-sidebar.component';
 import { GlobalFilterComponent } from '@eda/components/global-filter/global-filter.component';
@@ -107,6 +107,7 @@ export class DashboardPage implements OnInit {
   private dateUtilsService = inject(DateUtils);
   private userService = inject(UserService);
   private zoomState = inject(ZoomStateService);
+  private panelLoadQueue = inject(PanelLoadQueueService);
 
   public title: string = $localize`:@@loading:Cargando informe...`;
   public styles: DashboardStyles;
@@ -211,6 +212,7 @@ export class DashboardPage implements OnInit {
       if (!newId || newId === this.routeDashboardId) return;
       this.routeDashboardId = newId;
       this.dashboardService.setNotSaved(false);
+      this.panelLoadQueue.reset();
       this.loadDashboard();
     });
 
@@ -305,6 +307,7 @@ export class DashboardPage implements OnInit {
     this.stylesProviderService.setDefaultBackgroundColor();
     this.stylesProviderService.loadingFromPalette = false;
     this.stopRefresh = true;
+    this.panelLoadQueue.reset();
     if (this.dashboard?.config) {
       this.dashboard.config.stopRefresh = true;
     }
@@ -735,9 +738,19 @@ export class DashboardPage implements OnInit {
     }, 100); // checks every 100ms
   }
 
+  /**
+   * Loads every panel that is still waiting (lazy viewport loading) and resolves once all
+   * first queries have finished. Used before exporting so no panel comes out empty.
+   */
+  public async loadAllPanels(): Promise<void> {
+    this.panelLoadQueue.loadAll();
+    await Promise.all((this.edaPanels?.toArray() ?? []).map(panel => panel.initialLoad?.catch(() => {}) ?? Promise.resolve()));
+  }
+
   public async reloadPanels(): Promise<void> {
     const tasks = this.edaPanels.map(async (panel) => {
-      if (panel.currentQuery.length > 0) {
+      // Panels whose first query is still pending pick up the current filters when they load.
+      if (panel.currentQuery.length > 0 && !panel.initialLoadPending) {
         panel.display_v.chart = '';
 
         await panel.runQueryFromDashboard(true);
