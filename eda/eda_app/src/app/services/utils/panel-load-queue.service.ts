@@ -2,6 +2,7 @@ import { Injectable } from "@angular/core";
 import { PANEL_LOAD_QUEUE_ENABLED, PANEL_LAZY_VIEWPORT_LOAD_AFTER } from '@eda/configs/customizable/customizable_merged';
 
 const VIEWPORT_MARGIN = '200px';
+const DEFAULT_MAX_CONCURRENT = 4;
 
 /**
  * Limits how many panels run their initial query at the same time, so the panels
@@ -10,12 +11,19 @@ const VIEWPORT_MARGIN = '200px';
  */
 @Injectable()
 export class PanelLoadQueueService {
-    private readonly maxConcurrent = 4;
+    private maxConcurrent = DEFAULT_MAX_CONCURRENT;
     private active = 0;
     private generation = 0;
     private waiting: { position: number; grant: (release: (() => void) | null) => void }[] = [];
     private viewportWaiters: { observer: IntersectionObserver; resolve: (visible: boolean) => void }[] = [];
     private loadAllRequested = false;
+
+    /** Sets how many queries may run at once (the datasource poolLimit); falls back to the default when invalid. */
+    setMaxConcurrent(limit: number | string | null | undefined): void {
+        const value = Number(limit);
+        this.maxConcurrent = Number.isFinite(value) && value >= 1 ? Math.floor(value) : DEFAULT_MAX_CONCURRENT;
+        this.dispatch();
+    }
 
     /** Resolves to a release callback once a slot is free, or to null if the queue was reset meanwhile. */
     acquire(y: number, x: number): Promise<(() => void) | null> {
@@ -54,6 +62,7 @@ export class PanelLoadQueueService {
     reset(): void {
         this.generation++;
         this.active = 0;
+        this.maxConcurrent = DEFAULT_MAX_CONCURRENT;
         this.loadAllRequested = false;
         const pending = this.waiting;
         this.waiting = [];

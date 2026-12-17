@@ -404,6 +404,7 @@ export class DashboardPage implements OnInit {
     }
     const dashboard = data.dashboard;
     this.dataSource = data.datasource;
+    this.panelLoadQueue.setMaxConcurrent(this.dataSource?.poolLimit);
     if (dashboard?.config) {
       this.onlyIcanEdit = dashboard.config.onlyIcanEdit ;
       this.dashboardId = dashboardId;
