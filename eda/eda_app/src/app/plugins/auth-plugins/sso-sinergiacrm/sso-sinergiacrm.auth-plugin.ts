@@ -55,14 +55,17 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
 
         // do not treat a logged-in user as a bounce; only the redirect round-trip sets the bounce
         if (ctx.userService.isLogged()) {
-            return ssoCheck ? 'not-handled' : this.verifyCrmSession(state, ctx);
-        }
-
-        // a pending bounce means we already redirected once without getting a token:
-        // clear it so future attempts can retry, but do not redirect again on this load (anti-loop)
-        if (this.isBouncePending()) {
-            this.clearBounce();
-            return 'not-handled';
+            if (ssoCheck) {
+                return 'not-handled';
+            }
+            // SDA CUSTOM - a top-level native session (not marked SSO) is legitimate and
+            // stays. An embedded one is not trusted: the iframe storage (partitioned for
+            // third-party frames) may hold a stale session of another user, so it gets
+            // verified against the CRM.
+            if (!this.isEmbedded() && !this.isSsoSession()) {
+                return 'not-handled';
+            }
+            return this.verifyCrmSession(state, ctx);
         }
 
         // SDA CUSTOM - fetch SSO status up front so the iframe handshake can validate
@@ -71,11 +74,24 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
         const ssoEnabled = !!status?.enabled;
 
         if (ssoEnabled && this.isEmbedded()) {
+            // Embedded (dashlet iframe): try the postMessage handshake BEFORE the
+            // anti-bounce check. The bounce marker only guards the top-level redirect
+            // to the CRM; embedded storage (partitioned by the browser for third-party
+            // frames) can hold a stale marker that would otherwise skip the handshake
+            // and land on the login page. The handshake cannot loop: it waits for a
+            // single message with its own timeout.
             const allowedOrigins = this.resolveAllowedOrigins(status);
             const tokenFromParent = await this.requestTokenFromParent(allowedOrigins);
             if (tokenFromParent) {
                 return this.completeLogin(tokenFromParent, state, ctx);
             }
+        }
+
+        // a pending bounce means we already redirected once without getting a token:
+        // clear it so future attempts can retry, but do not redirect again on this load (anti-loop)
+        if (this.isBouncePending()) {
+            this.clearBounce();
+            return 'not-handled';
         }
 
         if (ssoEnabled) {
@@ -114,11 +130,11 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
     }
 
     /**
-     * For a session opened from SinergiaCRM, asks the CRM (top-level navigation, so its
-     * own cookie is used) whether that CRM session is still open for the same user.
+     * Asks the CRM (top-level navigation, so its own cookie is used) whether its
+     * session is still open for the same user of this SinergiaDA session.
      */
     private async verifyCrmSession(state: RouterStateSnapshot, ctx: IAuthPluginContext): Promise<AuthPluginResult> {
-        if (crmSessionChecked || !this.isSsoSession()) {
+        if (crmSessionChecked) {
             return 'not-handled';
         }
         crmSessionChecked = true;

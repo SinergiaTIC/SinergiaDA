@@ -58,7 +58,7 @@ export class SidebarUserSdaComponent {
     }
 
     /** Tooltip of the CRM origin badge. */
-    public readonly crmOriginTooltip = $localize`:@@ssoSessionFromCrm:Sesión iniciada desde SinergiaCRM`;
+    public readonly crmOriginTooltip = $localize`:@@ssoSessionFromCrm:Login realizado desde SinergiaCRM`;
 
     /**
      * Whether the session was opened through the SinergiaCRM SSO. The API marks

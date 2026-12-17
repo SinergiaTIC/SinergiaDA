@@ -1172,8 +1172,8 @@
       <target>Permet que només el propietari editi l'informe</target>
     </trans-unit>
       <trans-unit id="ssoSessionFromCrm">
-        <source>Sesión iniciada desde SinergiaCRM</source>
-        <target>Sessió iniciada des de SinergiaCRM</target>
+        <source>Login realizado desde SinergiaCRM</source>
+        <target>Login realitzat des de SinergiaCRM</target>
       </trans-unit>
 </body>
   </file>

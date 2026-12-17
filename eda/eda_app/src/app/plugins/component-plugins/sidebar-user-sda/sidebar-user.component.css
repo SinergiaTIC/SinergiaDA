@@ -43,5 +43,5 @@
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.04em;
-  pointer-events: none;
+  cursor: help;
 }

@@ -1172,8 +1172,8 @@
       <target>Allow only the owner to edit the report</target>
     </trans-unit>
       <trans-unit id="ssoSessionFromCrm">
-        <source>Sesión iniciada desde SinergiaCRM</source>
-        <target>Session started from SinergiaCRM</target>
+        <source>Login realizado desde SinergiaCRM</source>
+        <target>Logged in from SinergiaCRM</target>
       </trans-unit>
 </body>
   </file>
