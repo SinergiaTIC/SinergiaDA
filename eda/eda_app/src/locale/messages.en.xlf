@@ -2872,7 +2872,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="NotSavedLeaveWarning">
         <source>Hay cambios sin guardar. ¿Seguro que quiere salir?</source>
-        <target>There are unsaved changes, do you want to continue anyway?</target>
+        <target>There are unsaved changes. Do you want to quit anyway?</target>
       </trans-unit>
       <trans-unit id="SaveAndExitButton">
         <source>Guardar y salir</source>
