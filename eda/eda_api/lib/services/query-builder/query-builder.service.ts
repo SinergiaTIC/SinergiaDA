@@ -1143,12 +1143,15 @@ export abstract class QueryBuilderService {
             // exact column the user selected.
             if (filter.isGlobal === true && filter.filter_type !== 'between') {
                 const filterCol: string = filter.filter_column;
-                const markHit = filterMarks.some((mark: string) => {
+                const matchingMark = filterMarks.find((mark: string) => {
                     const subs = mark.slice(mark.indexOf('{') + 1, mark.indexOf('}'));
                     const markCol = subs.slice(subs.indexOf('.') + 1);
                     return markCol.toUpperCase() === filterCol.toUpperCase();
                 });
-                if (markHit) {
+                const markHit = !!matchingMark;
+                // 'in' is the only operator the UI sends for non-date columns; other operators
+                // (date-only) are resolved further down.
+                if (markHit && filter.filter_type === 'in') {
                     const colType: string = filter.filter_column_type;
                     // Only trust filter_codes when the value list really has an id column and the
                     // codes carry no legacy nulls; otherwise use the display values (same criteria
@@ -1169,6 +1172,11 @@ export abstract class QueryBuilderService {
                             .map((v: any) => Number(v))
                             .filter((n: number) => !isNaN(n));
                         valuesStr = validNums.length > 0 ? validNums.join(', ') : null;
+                    } else if (colType === 'date') {
+                        // Reuse each connector's own processFilter for a dialect-correct date cast
+                        // (a plain quoted string isn't a safe date literal on every engine).
+                        const validDates: any[] = rawValues.filter((v: any) => v !== 'emptyString' && v !== null && v !== undefined && v !== '');
+                        valuesStr = validDates.length > 0 ? this.processFilter(validDates, 'date') : null;
                     } else {
                         const mappedVals = rawValues.map((v: any) => `'${String(v).replace(/'/g, "''")}'`);
                         valuesStr = mappedVals.length > 0 ? mappedVals.join(', ') : null;
@@ -1191,6 +1199,27 @@ export abstract class QueryBuilderService {
                             }
                         }
                     }
+                } else if (markHit) {
+                    // Built directly against the mark's column (subs), not through formatedFilters/
+                    // sqlQuery(): that path only swaps a single leading column token, which breaks for
+                    // operators whose fragment repeats the column (e.g. date '=' and '!=').
+                    const subs = matchingMark.slice(matchingMark.indexOf('{') + 1, matchingMark.indexOf('}'));
+                    const colType: string = filter.filter_column_type;
+                    const noValueOps = ['not_null', 'not_null_nor_empty', 'null_or_empty'];
+                    let fragment: string;
+                    if (noValueOps.includes(filter.filter_type)) {
+                        fragment = filter.filter_type === 'null_or_empty' ? `${subs} is null` : `${subs} is not null`;
+                    } else if (colType === 'date') {
+                        // '<'/'>=' fall back to a plain comparison (dateFilterToString doesn't cover them).
+                        fragment = this.dateFilterToString(filter, subs, 'date')
+                            ?? `${subs} ${filter.filter_type} ${this.processFilter(filter.filter_elements[0].value1, colType)}`;
+                    } else {
+                        // Not reachable today (non-date global filters are always 'in'); safe fallback.
+                        const op = filter.filter_type === '!=' ? '<>' : filter.filter_type === 'not_in' ? 'not in' : filter.filter_type;
+                        const vals = this.processFilter(filter.filter_elements[0].value1, colType);
+                        fragment = ['in', 'not_in'].includes(filter.filter_type) ? `${subs} ${op} (${vals})` : `${subs} ${op} ${vals}`;
+                    }
+                    query = query.replace(matchingMark, fragment);
                 } else {
                     formatedFilters.push({ string: this.filterToString(filter), type: filter.filter_type, col: filter.filter_column });
                 }
