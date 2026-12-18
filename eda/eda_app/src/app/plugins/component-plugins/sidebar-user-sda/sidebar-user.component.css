@@ -7,6 +7,14 @@
   margin-top: auto;
 }
 
+/* Avatar plus the CRM origin chip stacked below it, centered. */
+.sidebar-user-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .sidebar-user-badge {
   background: rgba(var(--corporate-primary-rgb), 0.12);
   color: var(--corporate-primary);
@@ -21,4 +29,19 @@
 .sidebar-user-badge:hover {
   background: var(--corporate-primary);
   color: #ffffff;
+}
+
+/* Small chip below the avatar marking a SinergiaCRM SSO session.
+   Same look as the user badge: green border and text over a soft background. */
+.sidebar-user-origin {
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(var(--corporate-primary-rgb), 0.12);
+  color: var(--corporate-primary);
+  border: 1px solid rgba(var(--corporate-primary-rgb), 0.35);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  cursor: help;
 }
