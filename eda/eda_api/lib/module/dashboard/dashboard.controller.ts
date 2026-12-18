@@ -2197,7 +2197,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       return 'Error';
     }
 
-    return DashboardController.parseDbErrorMySQL(err, lang);
+    return DashboardController.parseDbConnectionError(err, lang);
   }
 
   static resolveDbErrorLangFromRequest(req: Request): string {
@@ -2224,11 +2224,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   }
 
   /**
-   * Parses a MySQL/MariaDB error and returns a localized descriptive message for the user.
+   * Parses a DB error from any connector and returns a localized descriptive message for the user.
+   * Some drivers (e.g. the "vertica" npm package) reject with a plain string instead of an Error.
    */
-  static parseDbErrorMySQL(err: any, lang?: string | false): string {
-    const msg: string = err?.message || '';
-    const code: string = err?.code || '';
+  static parseDbConnectionError(err: any, lang?: string | false): string {
+    const msg: string = typeof err === 'string' ? err : (err?.message || '');
+    const code: string = typeof err === 'string' ? '' : (err?.code || '');
     const l = resolveDbLang(lang);
 
     // Error number: 1054; Symbol: ER_BAD_FIELD_ERROR
@@ -2265,12 +2266,15 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       return getDbErrorMessage('lockTimeout', l);
     }
 
-    // Node.js connection errors
-    if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ER_GET_CONNECTION_TIMEOUT') {
+    // Connection-refused errors across connectors: Node net errors (code), mssql's ESOCKET (code),
+    // and drivers with no error code at all (oracledb, vertica) detected via the message text.
+    const connRefusedPattern = /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|Cannot connect\.\s*No listener|Failed to connect to/i;
+    if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ER_GET_CONNECTION_TIMEOUT' ||
+        code === 'ESOCKET' || connRefusedPattern.test(msg)) {
       return getDbErrorMessage('connectionRefused', l);
     }
 
-    // Generic fallback with the original MySQL/MariaDB message
+    // Generic fallback with the original driver message
     if (msg) {
       const truncated = msg.length > 500 ? msg.substring(0, 500) + '...' : msg;
       return getDbErrorMessage('generic', l, truncated);
