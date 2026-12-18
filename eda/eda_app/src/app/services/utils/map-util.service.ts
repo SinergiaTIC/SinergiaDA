@@ -44,7 +44,7 @@ export class MapUtilsService extends ApiService {
   public auxZoom: number = null;
   // Marker layers per map instance: the main map and dialog previews must not
   // share groups, or rendering on one map steals the labels from the other
-  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup }>();
+  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup; spiderGroup: L.LayerGroup }>();
 
   constructor(protected http: HttpClient, private _sanitizer: DomSanitizer) {
     super(http);
@@ -107,6 +107,8 @@ export class MapUtilsService extends ApiService {
         aggregated._clusterCount = group.length;
         // Keep member coordinates (as [lat, lng]) so a double-click can zoom into the cluster
         aggregated._clusterLatLngs = group.map((p: any) => [parseFloat(p[1]), parseFloat(p[0])]);
+        // Keep the full member rows so a cluster that cannot be separated can be spiderfied
+        aggregated._clusterMembers = group;
         result.push(aggregated);
       }
     }
@@ -127,12 +129,13 @@ export class MapUtilsService extends ApiService {
 
     let groups = this.mapMarkerGroups.get(map);
     if (!groups) {
-      groups = { layerGroup: L.layerGroup([]), labelGroup: L.layerGroup([]) };
+      groups = { layerGroup: L.layerGroup([]), labelGroup: L.layerGroup([]), spiderGroup: L.layerGroup([]) };
       this.mapMarkerGroups.set(map, groups);
     }
-    const { layerGroup, labelGroup } = groups;
+    const { layerGroup, labelGroup, spiderGroup } = groups;
     layerGroup.clearLayers();
     labelGroup.clearLayers();
+    spiderGroup.clearLayers();
 
     // Find the numeric field and its min/max values to scale size and color
     for (const d of data) {
@@ -185,6 +188,9 @@ export class MapUtilsService extends ApiService {
       maxClusterCount = 0;
     }
 
+    // At max zoom a cluster can never be separated by zooming
+    const spiderfyAtMaxZoom = map.getZoom() >= map.getMaxZoom();
+
     for (const d of data) {
       // Circle configuration
       const radius =
@@ -216,6 +222,13 @@ export class MapUtilsService extends ApiService {
         bubblingMouseEvents: false,
       };
       if (lat && lon) {
+        if (d._clusterCount && spiderfyAtMaxZoom) {
+          // No cluster marker at max zoom: show its individual points fanned out
+          this.spiderfyMembers(
+            map, null, null, d, labels, linkedDashboardProps, mapActualConfig, numericValue, minValue, maxValue
+          );
+          continue;
+        }
         const circle = L.circleMarker(
           [lon, lat] as LatLngExpression,
           properties
@@ -224,28 +237,9 @@ export class MapUtilsService extends ApiService {
           className: "custom",
           autoPan: false,
         });
-        circle.on("mouseover", function () {
-          this.openPopup();
-          const popupEl = this.getPopup()?.getElement();
-          if (popupEl && !popupEl.dataset.hoverBound) {
-            popupEl.dataset.hoverBound = "1";
-            // Keep the popup open while the pointer is over it so embedded links stay clickable
-            popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
-              const markerEl = this.getElement();
-              const entered = ev.relatedTarget as Node | null;
-              if (markerEl && entered && markerEl.contains(entered)) return;
-              this.closePopup();
-            });
-          }
-        });
-        circle.on("mouseout", function (e) {
-          // Keep the popup open when the pointer moves onto it so embedded links stay clickable
-          const popupEl = this.getPopup()?.getElement();
-          const entered = e.originalEvent?.relatedTarget as Node | null;
-          if (popupEl && entered && popupEl.contains(entered)) return;
-          this.closePopup();
-        });
+        this.bindHoverPopup(circle);
         let clickTimer: any = null;
+        let clusterLabel: L.Marker = null;
         circle.on("click", () => {
           // Delay the linked dashboard so a double-click (cluster zoom) does not open it twice
           clearTimeout(clickTimer);
@@ -260,6 +254,14 @@ export class MapUtilsService extends ApiService {
           clearTimeout(clickTimer);
           if (d._clusterLatLngs?.length) {
             const bounds = L.latLngBounds(d._clusterLatLngs);
+            // Identical coordinates (zero-area bounds) or no zoom left: zooming
+            // can never separate the members, so fan them out instead
+            if (bounds.getNorthEast().equals(bounds.getSouthWest()) || map.getZoom() >= map.getMaxZoom()) {
+              this.spiderfyMembers(
+                map, circle, clusterLabel, d, labels, linkedDashboardProps, mapActualConfig, numericValue, minValue, maxValue
+              );
+              return;
+            }
             map.fitBounds(bounds, { padding: [50, 50] });
             // fitBounds may settle off-target if the container size changed during
             // the animation; once settled, refit if any member point is outside
@@ -290,7 +292,8 @@ export class MapUtilsService extends ApiService {
             html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:10px;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid rgba(255,255,255,.7);border-radius:9px;padding:1px 6px;white-space:nowrap">${d._clusterCount}</span>`,
             iconSize: [0, 0],
           });
-          labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+          clusterLabel = L.marker([lon, lat] as LatLngExpression, { icon, interactive: false });
+          labelGroup.addLayer(clusterLabel);
         } else {
           // Overlay text on the point: initials when the first displayed field is text, its
           // compact value otherwise; only when the circle is large enough to read it
@@ -309,6 +312,143 @@ export class MapUtilsService extends ApiService {
     }
     layerGroup.addTo(map);
     labelGroup.addTo(map);
+  };
+
+  // Open the popup on hover and keep it open while the pointer is over it, so
+  // embedded links stay clickable
+  private bindHoverPopup = (circle: L.CircleMarker): void => {
+    circle.on("mouseover", function () {
+      this.openPopup();
+      const popupEl = this.getPopup()?.getElement();
+      if (popupEl && !popupEl.dataset.hoverBound) {
+        popupEl.dataset.hoverBound = "1";
+        popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+          const markerEl = this.getElement();
+          const entered = ev.relatedTarget as Node | null;
+          if (markerEl && entered && markerEl.contains(entered)) return;
+          this.closePopup();
+        });
+      }
+    });
+    circle.on("mouseout", function (e) {
+      const popupEl = this.getPopup()?.getElement();
+      const entered = e.originalEvent?.relatedTarget as Node | null;
+      if (popupEl && entered && popupEl.contains(entered)) return;
+      this.closePopup();
+    });
+  };
+
+  // Fan out the members of a cluster that zoom cannot separate (identical
+  // coordinates or already at max zoom) around its location, as
+  // Leaflet.markercluster does when spiderfying at max zoom, so every member
+  // can be inspected on its own
+  private spiderfyMembers = (
+    map: L.Map,
+    circle: L.CircleMarker | null,
+    clusterLabel: L.Marker | null,
+    cluster: any,
+    labels: Array<any>,
+    linkedDashboardProps: LinkedDashboardProps,
+    mapActualConfig: any,
+    numericValue: number,
+    minValue: number,
+    maxValue: number,
+  ): void => {
+    const groups = this.mapMarkerGroups.get(map);
+    const members: Array<any> = cluster._clusterMembers || [];
+    if (!groups || members.length === 0) return;
+    // Manual expansion replaces any previous one; the automatic one (no cluster
+    // marker) accumulates every cluster of the current render
+    if (circle) groups.spiderGroup.clearLayers();
+
+    const centerLatLng = L.latLng(parseFloat(cluster[1]), parseFloat(cluster[0]));
+    const center = map.latLngToContainerPoint(centerLatLng);
+
+    // Members render exactly like individual points: same radius rule and color by value
+    const memberRadius = (member: any) =>
+      typeof member[numericValue] === "number"
+        ? MapUtilsService.scaledRadius(member[numericValue], maxValue)
+        : 20;
+    const memberColor = (member: any) => {
+      const value = member[numericValue];
+      return mapActualConfig['logarithmicScale']
+        ? this.getLogColor(value, minValue, maxValue, mapActualConfig['colors'])
+        : this.getColor(value, minValue, maxValue, mapActualConfig['colors']);
+    };
+
+    // Ring spacing follows the largest member marker so they never overlap, and
+    // the first ring leaves a visible leg segment (~40px) outside each marker
+    const maxMemberRadius = members.reduce((m: number, p: any) => Math.max(m, memberRadius(p)), 0);
+    const spacing = Math.max(24, maxMemberRadius * 2 + 4);
+    const ringDistance = (ring: number) => maxMemberRadius + 40 + ring * spacing;
+    const ringCapacity = (ring: number) =>
+      Math.max(6, Math.floor((2 * Math.PI * ringDistance(ring)) / spacing));
+
+    let ring = 0;
+    let capacity = ringCapacity(ring);
+    let indexInRing = 0;
+    for (const member of members) {
+      if (indexInRing >= capacity) {
+        ring++;
+        capacity = ringCapacity(ring);
+        indexInRing = 0;
+      }
+      const angle = (indexInRing / capacity) * 2 * Math.PI - Math.PI / 2;
+      const offset = L.point(Math.cos(angle) * ringDistance(ring), Math.sin(angle) * ringDistance(ring));
+      const memberLatLng = map.containerPointToLatLng(center.add(offset));
+      indexInRing++;
+
+      const radius = memberRadius(member);
+      const color = memberColor(member);
+
+      // The leg starts at the member marker's edge and converges on the
+      // (hidden) cluster center
+      const legStart = map.containerPointToLatLng(
+        center.add(offset.multiplyBy(1 - radius / ringDistance(ring)))
+      );
+      groups.spiderGroup.addLayer(
+        L.polyline([legStart, centerLatLng], {
+          color: "#333", weight: 2, opacity: 0.9, interactive: false,
+        })
+      );
+      const spider = L.circleMarker(memberLatLng, {
+        weight: 1,
+        radius,
+        color: "black",
+        fillColor: color,
+        fillOpacity: 0.8,
+        bubblingMouseEvents: false,
+      });
+      spider.bindPopup(this.makePopup(member, labels), { className: "custom", autoPan: false });
+      this.bindHoverPopup(spider);
+      spider.on("click", () => this.linkDashboard(member[2], linkedDashboardProps));
+      groups.spiderGroup.addLayer(spider);
+
+      // Same overlay text as individual points (initials or compact value)
+      const overlay = this.getPointLabel(member[2]);
+      if (overlay && radius >= 12) {
+        const icon = L.divIcon({
+          className: '',
+          html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
+          iconSize: [0, 0],
+        });
+        groups.spiderGroup.addLayer(L.marker(memberLatLng, { icon, interactive: false }));
+      }
+    }
+    groups.spiderGroup.addTo(map);
+    if (!circle) return;
+
+    // The cluster marker (and its count badge) is hidden while its members are fanned out
+    circle.closePopup();
+    groups.layerGroup.removeLayer(circle);
+    if (clusterLabel) groups.labelGroup.removeLayer(clusterLabel);
+
+    // Any pan or zoom brings the members back to the cluster's real position
+    map.once("movestart zoomstart", () => {
+      groups.spiderGroup.clearLayers();
+      groups.layerGroup.addLayer(circle);
+      if (clusterLabel) groups.labelGroup.addLayer(clusterLabel);
+    });
   };
 
   private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {    if (linkedDashboard) {
