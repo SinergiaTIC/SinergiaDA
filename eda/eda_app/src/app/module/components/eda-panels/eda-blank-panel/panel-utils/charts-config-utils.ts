@@ -14,6 +14,7 @@ import { SunburstConfig } from '../panel-charts/chart-configuration-models/sunbu
 import { BubblechartConfig } from '../panel-charts/chart-configuration-models/bubblechart.config';
 import { TreeTableConfig } from '../panel-charts/chart-configuration-models/treeTable-config';
 import { KPI_CONFIG } from '@eda/configs/customizable/customizable_merged';
+import { getVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 
 export const ChartsConfigUtils = {
 
@@ -22,6 +23,20 @@ export const ChartsConfigUtils = {
     let config: any = null;
 
     if (!ebp.panelChart) {
+      return new ChartConfig(config);
+    }
+
+    // Visualization plugins carry their own config extraction contract.
+    const plugin = getVisualizationPlugin(ebp.panelChart.props.chartType);
+    if (plugin) {
+      const instance = ebp.panelChart.componentRef?.instance;
+      const saved = ebp.panelChart.props.config?.getConfig?.();
+      config = typeof instance?.getConfig === 'function' ? instance.getConfig() : (saved ?? {});
+      if (!config) config = {};
+      const savedPaletteName = saved?.['paletteName'] ?? ebp.panel?.content?.query?.output?.config?.['paletteName'];
+      if (savedPaletteName) {
+        config['paletteName'] = savedPaletteName;
+      }
       return new ChartConfig(config);
     }
 
@@ -186,6 +201,13 @@ export const ChartsConfigUtils = {
     * @param type chart type
     */
     setVoidChartConfig: (type: string) => {
+        // Visualization plugins build their own empty config.
+        const plugin = getVisualizationPlugin(type);
+        if (plugin) {
+            const voidFactory = plugin.component['voidConfig'];
+            return typeof voidFactory === 'function' ? voidFactory() : {};
+        }
+
         if (['table', 'crosstable'].includes(type)) {
           return new TableConfig(false, false, 10, false, false, false, false, null, null, null, false, false ,  []);
         }else if (['bar', 'line', 'area', 'pie', 'doughnut', 'polarArea', 'barline', 'horizontalBar', 'pyramid', 'histogram', 'radar'].includes(type)) {

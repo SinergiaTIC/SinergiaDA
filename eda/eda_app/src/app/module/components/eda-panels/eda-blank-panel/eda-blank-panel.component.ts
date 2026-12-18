@@ -1,5 +1,5 @@
 // Angular
-import { Component, Input, Output, EventEmitter, ViewChild, OnInit, AfterViewChecked, inject, computed, CUSTOM_ELEMENTS_SCHEMA, ChangeDetectorRef, ElementRef } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ViewChild, OnInit, AfterViewChecked, inject, computed, CUSTOM_ELEMENTS_SCHEMA, ChangeDetectorRef, ElementRef, Type } from '@angular/core';
 import { CommonModule, NgClass } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { DragDropModule, CdkDrag, CdkDragDrop, moveItemInArray, transferArrayItem, copyArrayItem } from '@angular/cdk/drag-drop';
@@ -28,6 +28,7 @@ import { DynamicTextConfig } from './panel-charts/chart-configuration-models/dyn
 import { LinkedDashboardProps } from '@eda/components/eda-panels/eda-blank-panel/link-dashboards/link-dashboard-props';
 // Eda Services
 import { EdaChartType, FilterType, OrdenationType} from '@eda/services/service.index';
+import { getVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 import { DashboardService, ChartUtilsService, AlertService, SpinnerService, FileUtiles, QueryBuilderService, UserService } from '@eda/services/service.index';
 import { GroupService } from '../../../../services/api/group.service';
 import { QueryService } from '@eda/services/api/query.service';
@@ -174,6 +175,9 @@ export class EdaBlankPanelComponent implements OnInit, AfterViewChecked {
     public knobController: EdaDialogController;
     public sunburstController: EdaDialogController;
     public treeTableController: EdaDialogController;
+    /** Generic host for visualization-plugin config dialogs. */
+    public pluginDialogComponent: Type<any>;
+    public pluginDialogController: EdaDialogController;
     public contextMenu: EdaContextMenu;
     public lodash: any = _;
 
@@ -859,7 +863,7 @@ public tableNodeExpand(event: any): void {
             this.panel.content = { query, chart, edaChart, dynamicFilters: this.dynamicFilters, navigationLinks, navActiveNodes, savedDateNavState, fullCurrentQuery: this.currentQuery, resultSortingColumns: this.resultSortingColumns };
 
             /**This is to repaint on panel redimension */
-            if (['parallelSets', 'kpi','dynamicText', 'treeMap', 'scatterPlot', 'knob', 'funnel','bubblechart', 'sunburst','radar'].includes(chart)) {
+            if (['parallelSets', 'kpi','dynamicText', 'treeMap', 'scatterPlot', 'knob', 'funnel','bubblechart', 'sunburst','radar'].includes(chart) || !!getVisualizationPlugin(chart)) {
                 this.renderChart(this.currentQuery, this.chartLabels, this.chartData, chart, edaChart, this.panelChartConfig.config);
             }
         } else {
@@ -948,7 +952,8 @@ public tableNodeExpand(event: any): void {
         if (['doughnut', 'polarArea', 'bar', 'line', 'radar'].includes(config?.chartType) ||   //NG2 CHARTS
             ['treeMap', 'sunburst', 'scatterPlot', 'funnel', 'bubblechart', 'parallelSets'].includes(this.panelChart.props.chartType) || //D3 CHARTS
             'geoJsonMap'.includes(this.panelChart.props.chartType) || //Leaflet 
-            ['table', 'crosstable', 'treetable'].includes(this.panelChart.props.chartType)) // tables
+            ['table', 'crosstable', 'treetable'].includes(this.panelChart.props.chartType) || // tables
+            getVisualizationPlugin(this.panelChart.props.chartType)?.clickFilters === true) // visualization plugins opt in
         {
             this.action.emit({ code: 'ADDFILTER', data: {...event, panel: this.panel} });
         } else {
@@ -1714,6 +1719,27 @@ public tableNodeExpand(event: any): void {
             this.dashboardService.setNotSaved(true);
         }
         this.mapCoordController = undefined;
+    }
+
+    /**
+     * Closes the generic visualization-plugin config dialog. The plugin returns
+     * a partial config that is merged into the persisted panel config.
+     */
+    public onClosePluginProperties(event, response: any): void {
+        if (!_.isEqual(event, EdaDialogCloseEvent.NONE)) {
+            if (response) {
+                this.panel.content.query.output.config = {
+                    ...this.panel.content.query.output.config,
+                    ...response
+                };
+                const config = new ChartConfig(this.panel.content.query.output.config);
+                this.renderChart(this.currentQuery, this.chartLabels, this.chartData,
+                    this.graficos.chartType, this.graficos.edaChart, config);
+            }
+            this.dashboardService.setNotSaved(true);
+        }
+        this.pluginDialogController = undefined;
+        this.pluginDialogComponent = undefined;
     }
 
     public onCloseSankeyProperties(event, response): void {

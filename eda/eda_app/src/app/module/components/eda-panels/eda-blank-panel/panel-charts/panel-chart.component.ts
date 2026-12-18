@@ -50,6 +50,8 @@ import { ChartJsConfig } from './chart-configuration-models/chart-js-config';
 import { Subscription } from 'rxjs';
 import { EdaKpiTrendComponent } from '@eda/components/eda-kpi-trend/eda-kpi-trend.component';
 import { EdaKpiDeviationComponent } from '@eda/components/eda-kpi-deviation/eda-kpi-deviation.component';
+import { IVisualizationPlugin, VisualizationInject } from '@eda/plugins/visualization-plugins/visualization-plugin.interface';
+import { getVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 
 @Component({
     standalone: true,
@@ -105,12 +107,12 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
         
         this.styleProviderService.panelFontFamily.subscribe(family => {
             this.fontFamily = family;
-            if(this.props && ['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line', 'area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType)) this.ngOnChanges(null);
+            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line', 'area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType))) this.ngOnChanges(null);
         });
 
         this.styleProviderService.panelFontSize.subscribe(size => {
             this.fontSize = size;
-            if(this.props && ['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line','area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType)) this.ngOnChanges(null);
+            if(this.props && (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line','area', 'barline', 'histogram', 'bubblechart','pyramid', 'radar'].includes(this.props.chartType) || getVisualizationPlugin(this.props.chartType))) this.ngOnChanges(null);
         });
     }
 
@@ -179,6 +181,14 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
     public changeChartType() {
         const type = this.props.chartType;
 
+        // Visualization plugins are dispatched first: their types never match the
+        // hard-coded core lists below, so this branch is the only path they take.
+        const plugin = getVisualizationPlugin(type);
+        if (plugin) {
+            this.renderVisualizationPlugin(plugin);
+            return;
+        }
+
         if (['table', 'crosstable'].includes(type)) {
             this.renderEdaTable(type);
         }
@@ -231,6 +241,40 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
         if (type === 'kpideviation') {
             this.renderEdaKpiDeviation();
         }
+    }
+
+    /**
+     * Renders a visualization plugin component. The plugin owns its data
+     * transformation; the core only hands over the standard inject payload.
+     * @param plugin registered visualization plugin
+     */
+    private renderVisualizationPlugin(plugin: IVisualizationPlugin) {
+        this.entry.clear();
+        const inject: VisualizationInject = {
+            data: this.props.data,
+            query: this.props.query,
+            config: this.props.config?.getConfig?.() ?? {},
+            chartType: this.props.chartType,
+            edaChart: this.props.edaChart,
+            palette: this.paletaActual,
+            styles: {
+                fontFamily: this.fontFamily,
+                fontSize: this.fontSize,
+                fontColor: this.fontColor
+            },
+            dimensions: this.getDimensions(),
+            linkedDashboardProps: this.props.linkedDashboardProps
+        };
+        this.currentConfig = inject.config;
+        this.componentRef = this.entry.createComponent(plugin.component);
+        this.componentRef.instance.inject = inject;
+        const instance = this.componentRef.instance;
+        if (instance.onClick) {
+            this.chartClickSubscription = instance.onClick.subscribe(
+                (event) => this.onChartClick.emit({...event, query: this.props.query})
+            );
+        }
+        this.configUpdated.emit(this.currentConfig);
     }
 
     /**
@@ -1814,6 +1858,11 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
                 // Maps
                 else if (['geoJsonMap', 'coordinatesMap'].includes(this.props.chartType)) {
                     this.updateMapColors();
+                }
+                // Visualization plugins re-render with a fresh inject payload (palette,
+                // dimensions and styles may all have changed), like the core D3 charts.
+                else if (getVisualizationPlugin(this.props.chartType)) {
+                    this.renderVisualizationPlugin(getVisualizationPlugin(this.props.chartType));
                 }
             } catch (err) {
                 console.error('Error en updateComponent:', err);
