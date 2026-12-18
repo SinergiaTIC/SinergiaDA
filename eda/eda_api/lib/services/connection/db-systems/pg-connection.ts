@@ -148,7 +148,7 @@ export class PgConnection extends AbstractConnection {
         let client: { connect: () => void; query: (arg0: string) => any; end: () => void; };
         try {
             client = this.client;
-            client.connect();
+            await client.connect();
             const searchPath = await client.query(`SET search_path TO '${this.config.schema || 'public'}';`)
             const result = await client.query(query);
             client.end();
