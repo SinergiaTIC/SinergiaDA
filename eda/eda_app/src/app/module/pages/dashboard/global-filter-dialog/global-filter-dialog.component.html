@@ -2,88 +2,6 @@
     [overflow]="'auto'"  [showDelete]=true (delete)="onDelete()" (close)="onClose()">
 
     <div content content class="p-6">
-      <!-- Filter Details -->
-      <div class="border rounded-lg shadow-sm">
-        <div class="p-4 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-bold" i18n="@@filterOptions">
-              Opciones del filtro:
-            </h3>
-          </div>
-    
-          <div class="grid grid-cols-5 items-center">
-
-            @if (globalFilter?.queryMode !== 'TREE') {
-            <div class="space-x-2 flex items-center h-max">
-              <label i18n="@@aplyToAllPanelsH5" [pTooltip]="tooltipApplyToAll" tooltipPosition="top">¿Aplica a todos los paneles?</label>
-              <button type="button" role="switch" [attr.aria-checked]="applyToAll" (click)="applyToAllCheck()"
-                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-                [ngClass]="{'bg-[var(--corporate-primary)]': applyToAll, 'bg-input': !applyToAll}">
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
-                  [ngClass]="{'translate-x-5': applyToAll, 'translate-x-0': !applyToAll}"></span>
-              </button>
-            </div>
-            }
-    
-            <div class="space-x-2 flex items-center h-max">
-              <label i18n="@@autocompleteFilter" [pTooltip]="tooltipAutocomplete" tooltipPosition="top">¿Filtro autocomplete?</label>
-              <button type="button" role="switch" [attr.aria-checked]="isAutocompleted"
-                [disabled]="globalFilter.selectedColumn?.column_type === 'date'"
-                (click)="autocompleteFilterCheck(this)"
-                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-                [ngClass]="{'bg-[var(--corporate-primary)]': isAutocompleted, 'bg-input': !isAutocompleted}">
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
-                  [ngClass]="{'translate-x-5': isAutocompleted, 'translate-x-0': !isAutocompleted}"></span>
-              </button>
-            </div>
-
-            <div class="space-x-2 flex items-center h-max">
-              <label i18n="@@mandatoryFilter" [pTooltip]="tooltipMandatory" tooltipPosition="top">¿Filtro obligatorio?</label>
-              <button type="button" role="switch" [attr.aria-checked]="isMandatory"
-                (click)="mandatoryFilterCheck(this)"
-                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-                [ngClass]="{'bg-[var(--corporate-primary)]': isMandatory, 'bg-input': !isMandatory}">
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
-                  [ngClass]="{'translate-x-5': isMandatory, 'translate-x-0': !isMandatory}"></span>
-              </button>
-            </div>
-
-            <div class="space-x-2 flex items-center h-max">
-              <!-- SDA CUSTOM: etiqueta fija 'Selección múltiple'. No alternar a 'Selección única' según el estado
-                   para evitar confusión (ver issue UX filtros globales). OFF = selección única. -->
-              <div class="min-w-[9rem]">
-                <label i18n="@@multipleSelectionText" [pTooltip]="multipleSelectionDescription" tooltipPosition="top">Selección múltiple</label>
-              </div>
-              <button type="button" role="switch" [attr.aria-checked]="isMandatory"
-                (click)="multipleSelectionCheck()"
-                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-                [ngClass]="{'bg-[var(--corporate-primary)]': multipleSelection, 'bg-input': !multipleSelection}">
-                <span
-                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
-                  [ngClass]="{'translate-x-5': multipleSelection, 'translate-x-0': !multipleSelection}"></span>
-              </button>
-            </div>
-
-            <div>
-              <div class="flex flex-row space-x-1.5 items-center">
-                <label class="flex-none" [pTooltip]="tooltipVisibility" tooltipPosition="top">{{header4}}:</label>
-                <div class="relative flex-grow">
-                  <p-dropdown 
-                    [options]="publicRoHidden" [(ngModel)]="globalFilter.visible"
-                    i18n-title="@@filterVisibleScope" title="..."
-                    [style]="{'width': '100%'}" selected="publicRoHiddenOption">
-                  </p-dropdown>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </div>
-
       @if (formReady && !globalFilter.isdeleted) {
         <div class="border rounded-lg shadow-sm mt-4">
           <div class="p-4 space-y-4">
@@ -177,6 +95,88 @@
           </div>
         </div>
       }
+
+      <!-- Filter Details -->
+      <div class="border rounded-lg shadow-sm">
+        <div class="p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-bold" i18n="@@filterOptions">
+              Opciones del filtro:
+            </h3>
+          </div>
+    
+          <div class="grid grid-cols-5 items-center">
+
+            @if (globalFilter?.queryMode !== 'TREE') {
+            <div class="space-x-2 flex items-center h-max">
+              <label i18n="@@aplyToAllPanelsH5" [pTooltip]="tooltipApplyToAll" tooltipPosition="top">¿Aplica a todos los paneles?</label>
+              <button type="button" role="switch" [attr.aria-checked]="applyToAll" (click)="applyToAllCheck()"
+                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                [ngClass]="{'bg-[var(--corporate-primary)]': applyToAll, 'bg-input': !applyToAll}">
+                <span
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
+                  [ngClass]="{'translate-x-5': applyToAll, 'translate-x-0': !applyToAll}"></span>
+              </button>
+            </div>
+            }
+    
+            <div class="space-x-2 flex items-center h-max">
+              <label i18n="@@autocompleteFilter" [pTooltip]="tooltipAutocomplete" tooltipPosition="top">¿Filtro autocomplete?</label>
+              <button type="button" role="switch" [attr.aria-checked]="isAutocompleted"
+                [disabled]="globalFilter.selectedColumn?.column_type === 'date'"
+                (click)="autocompleteFilterCheck(this)"
+                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                [ngClass]="{'bg-[var(--corporate-primary)]': isAutocompleted, 'bg-input': !isAutocompleted}">
+                <span
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
+                  [ngClass]="{'translate-x-5': isAutocompleted, 'translate-x-0': !isAutocompleted}"></span>
+              </button>
+            </div>
+
+            <div class="space-x-2 flex items-center h-max">
+              <label i18n="@@mandatoryFilter" [pTooltip]="tooltipMandatory" tooltipPosition="top">¿Filtro obligatorio?</label>
+              <button type="button" role="switch" [attr.aria-checked]="isMandatory"
+                (click)="mandatoryFilterCheck(this)"
+                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                [ngClass]="{'bg-[var(--corporate-primary)]': isMandatory, 'bg-input': !isMandatory}">
+                <span
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
+                  [ngClass]="{'translate-x-5': isMandatory, 'translate-x-0': !isMandatory}"></span>
+              </button>
+            </div>
+
+            <div class="space-x-2 flex items-center h-max">
+              <!-- SDA CUSTOM: etiqueta fija 'Selección múltiple'. No alternar a 'Selección única' según el estado
+                   para evitar confusión (ver issue UX filtros globales). OFF = selección única. -->
+              <div class="min-w-[9rem]">
+                <label i18n="@@multipleSelectionText" [pTooltip]="multipleSelectionDescription" tooltipPosition="top">Selección múltiple</label>
+              </div>
+              <button type="button" role="switch" [attr.aria-checked]="isMandatory"
+                (click)="multipleSelectionCheck()"
+                class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                [ngClass]="{'bg-[var(--corporate-primary)]': multipleSelection, 'bg-input': !multipleSelection}">
+                <span
+                  class="pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform"
+                  [ngClass]="{'translate-x-5': multipleSelection, 'translate-x-0': !multipleSelection}"></span>
+              </button>
+            </div>
+
+            <div>
+              <div class="flex flex-row space-x-1.5 items-center">
+                <label class="flex-none" [pTooltip]="tooltipVisibility" tooltipPosition="top">{{header4}}:</label>
+                <div class="relative flex-grow">
+                  <p-dropdown 
+                    [options]="publicRoHidden" [(ngModel)]="globalFilter.visible"
+                    i18n-title="@@filterVisibleScope" title="..."
+                    [style]="{'width': '100%'}" selected="publicRoHiddenOption">
+                  </p-dropdown>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
 
       <!-- Panel Selection -->
       @if (formReady && !globalFilter.isdeleted) {
