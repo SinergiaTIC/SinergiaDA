@@ -4,6 +4,11 @@ import { USE_VALUE_LIST_CODE_FOR_FILTERS } from '@eda/configs/customizable/custo
 import { ChartUtilsService } from '@eda/services/utils/chart-utils.service';
 import * as _ from 'lodash';
 
+/** Per-report "Filtros dependientes" setting. Reports saved without it behave as disabled. */
+export function isDependentFiltersEnabled(config: any): boolean {
+    return config?.dependentFilters ?? false;
+}
+
 @Injectable()
 export class GlobalFiltersService {
 
@@ -302,6 +307,83 @@ export class GlobalFiltersService {
         }
 
         return formatedFilter;
+    }
+
+    /**
+     * Adapts a selector value query (dropdown or autocomplete) of `filter` so it honours the
+     * other active filters of the report. TREE filters are resolved from the path they have in
+     * the reference panel, so the query starts from the same root table as that panel. Without
+     * the feature flag, or when no panel can be resolved, the query keeps its legacy shape.
+     */
+    public assertSelectorQuery(filter: any, filters: any[], panels: any[], params: any, column: any, enabled: boolean):
+        { params: any; column: any; queryMode: string } {
+        const context = this.selectorContext(filter, filters, panels, enabled);
+
+        if (!context) {
+            return {
+                params: { ...params, filters: [...(params.filters || []), ...this.formatActiveFilters(filters, filter.id, enabled)] },
+                column,
+                queryMode: 'EDA',
+            };
+        }
+
+        return {
+            params: {
+                ...params,
+                table: context.rootTable,
+                rootTable: context.rootTable,
+                filters: [
+                    ...(params.filters || []).map((f: any) => ({ ...f, filter_table: context.table, joins: context.joins })),
+                    ...context.activeFilters,
+                ],
+            },
+            column: { ...column, table_id: context.table, joins: context.joins },
+            queryMode: context.queryMode,
+        };
+    }
+
+    private selectorContext(filter: any, filters: any[], panels: any[], enabled: boolean):
+        { rootTable: string; table: string; joins: any[]; queryMode: string; activeFilters: any[] } | null {
+        if (!enabled || !filter.pathList) return null;
+
+        const panel = (panels || []).find((p: any) =>
+            filter.panelList?.includes(p.id) && filter.pathList[p.id]?.table_id && p.content?.query?.query?.rootTable);
+        if (!panel) return null;
+
+        const own = filter.pathList[panel.id];
+        const activeFilters = (filters || [])
+            .filter((gf: any) => !gf.isdeleted && gf.id !== filter.id && gf.selectedColumn && gf.panelList?.includes(panel.id))
+            .map((gf: any) => {
+                const formatted = this.formatFilter(_.cloneDeep(gf));
+                if (gf.pathList) {
+                    const path = gf.pathList[panel.id];
+                    if (!path?.table_id) return null;
+                    formatted.filter_table = path.table_id;
+                    formatted.joins = path.path || [];
+                }
+                return formatted;
+            })
+            .filter((gf: any) => gf);
+
+        return {
+            rootTable: panel.content.query.query.rootTable,
+            table: own.table_id,
+            joins: own.path || [],
+            queryMode: 'TREE',
+            activeFilters,
+        };
+    }
+
+    /**
+     * Formats the filters already active in the report (legacy EDA filters only), excluding the
+     * one being edited. Returns an empty list when the report's dependent filters are disabled.
+     */
+    public formatActiveFilters(filters: any[], excludeId: any, enabled: boolean): any[] {
+        if (!enabled) return [];
+
+        return (filters || [])
+            .filter((gf: any) => !gf.isdeleted && gf.id != excludeId && !gf.pathList && (gf.selectedColumn || gf.column?.value))
+            .map((gf: any) => this.formatFilter(_.cloneDeep(gf)));
     }
 
     /** Backfills dateFilterType/dynamicValue on filters saved before operator support existed */

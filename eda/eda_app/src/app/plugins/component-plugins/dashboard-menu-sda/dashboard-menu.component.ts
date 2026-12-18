@@ -8,6 +8,7 @@ import { MenuItem, MessageService } from "primeng/api";
 import { TooltipModule } from "primeng/tooltip";
 import { EdaPanel, EdaPanelType, EdaTitlePanel, EdaTabsPanel } from "@eda/models/model.index";
 import { FileUtiles, StyleProviderService, DashboardService, AlertService } from "@eda/services/service.index";
+import { isDependentFiltersEnabled } from "@eda/services/api/global-filters.service";
 import { DashboardSidebarService } from "@eda/services/shared/dashboard-sidebar.service";
 import { IconService } from "@eda/services/utils/icons.service";
 // "Acción personalizada" hidden by design decision in SinergiaDA (see buildMoreMenu).
@@ -76,6 +77,7 @@ export class DashboardMenuSdaComponent implements OnInit, OnDestroy, DoCheck {
   public refreshTime: number | null = null;
   public liveDashboardLabel = $localize`:@@dashboardSidebarLiveDashboard:Live Dashboard`;
   public tooltipReportFilters = $localize`:@@tooltipReportFilters:Abrir la lista de filtros del informe`;
+  public tooltipDependentFilters = $localize`:@@tooltipDependentFilters:Si está activado, las opciones de cada filtro solo muestran valores compatibles con los demás filtros del informe.`;
   public tooltipLiveDashboard = $localize`:@@tooltipLiveDashboard:Configurar el refresco automático del informe`;
   public tooltipEditStyles = $localize`:@@tooltipEditStyles:Cambiar los estilos visuales del informe`;
   public tooltipPrivacy = $localize`:@@tooltipPrivacy:Configurar quién puede ver el informe`;
@@ -741,6 +743,13 @@ styleClass: "text-gray-500 italic",
           // only change filter *values*, from the filter cards in the header.
           visible: this.hasReportFilters() && this.can('edit')
         },
+        {
+          id: 'dependentFilters',
+          label: $localize`:@@dashboardMenuDependentFilters:Filtros dependientes`,
+          icon: isDependentFiltersEnabled(this.dashboard?.dashboard?.config) ? "pi pi-link text-green-600" : "pi pi-link text-gray-400",
+          tooltip: this.tooltipDependentFilters,
+          visible: this.hasReportFilters() && this.can('edit')
+        },
         // Temporarily hidden in SinergiaDA until the feature is considered mature.
         // See https://github.com/SinergiaTIC/SinergiaDA/issues/626
         // {
@@ -979,6 +988,21 @@ styleClass: "text-gray-500 italic",
       return;
     }
     this.openFiltersFlyout(event);
+  }
+
+  /** Switches the report's dependent filters on/off, with the same feedback as the other settings. */
+  public onDependentFiltersClick(event: Event): void {
+    event.stopPropagation();
+    const config = this.dashboard?.dashboard?.config;
+    if (!config) return;
+    const enabled = !isDependentFiltersEnabled(config);
+    config.dependentFilters = enabled;
+    this.dashboardService.setNotSaved(true);
+    this.alertService.addSuccess(enabled
+      ? $localize`:@@dependentFiltersActivated:Filtros dependientes activados`
+      : $localize`:@@dependentFiltersDeactivated:Filtros dependientes desactivados`);
+    this.buildMoreMenu();
+    this.moreMenu?.hide();
   }
 
   /** Closes the flyout (e.g. when the "More" menu hides for any reason). */

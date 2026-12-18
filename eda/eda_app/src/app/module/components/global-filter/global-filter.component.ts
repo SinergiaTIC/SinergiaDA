@@ -8,6 +8,7 @@ import { OverlayPanelModule } from "primeng/overlaypanel";
 import * as _ from 'lodash';
 import { DashboardPage } from "app/module/pages/dashboard/dashboard.page";
 import { GLOBAL_FILTER_BUTTON_POSITION, SHOW_EMPTY_VALUE_IN_FILTERS } from '@eda/configs/customizable/customizable_merged';
+import { isDependentFiltersEnabled } from '@eda/services/api/global-filters.service';
 import { normalizeQueryMode } from '@eda/shared/utils/query-mode.util';
 import { MultiSelectModule } from "primeng/multiselect";
 import { FormsModule } from "@angular/forms";
@@ -17,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import '@angular/localize/init';
+import { TooltipModule } from 'primeng/tooltip';
 import { DropdownModule } from 'primeng/dropdown';       // if use <p-dropdown>
 import { InputSwitchModule } from 'primeng/inputswitch'; // if use <p-inputSwitch>
 import { ScrollPanelModule } from 'primeng/scrollpanel'; // if use <p-scrollPanel>
@@ -32,7 +34,8 @@ const PRIMENG_MODULES = [
     InputSwitchModule,
     ScrollPanelModule,
     AutoCompleteModule,
-    OverlayPanelModule
+    OverlayPanelModule,
+    TooltipModule
 ];
 
 const DIALOGS_COMPONENTS = [
@@ -923,8 +926,8 @@ export class GlobalFilterComponent implements OnInit {
         };
 
         try {
-            
-            const query = this.queryBuilderService.normalQuery([targetColumn], queryParams);
+            const selector = this.globalFilterService.assertSelectorQuery(globalFilter, this.globalFilters, this.dashboard.panels, queryParams, targetColumn, isDependentFiltersEnabled(this.dashboard.dashboard?.config));
+            const query = this.queryBuilderService.normalQuery([selector.column], selector.params, selector.queryMode);
             query.query.forSelector = true;
 
             
@@ -1110,18 +1113,21 @@ export class GlobalFilterComponent implements OnInit {
                 queryMode: filtro.queryMode,
                 forSelector: true,
                 queryLimit: 5000,
-                filters: [{
-                    filter_column:filtro.selectedColumn.column_name,
-                    filter_column_type:filtro.selectedColumn.column_type,
-                    filter_elements:[{value1: [event.query]}],
-                    filter_id:filtro.id,
-                    filter_table:filtro.selectedTable.table_name,
-                    filter_type:"like",
-                    isGlobal:filtro.isGlobal,
-                    joins:[],
-                }]
+                filters: [
+                    {
+                        filter_column:filtro.selectedColumn.column_name,
+                        filter_column_type:filtro.selectedColumn.column_type,
+                        filter_elements:[{value1: [event.query]}],
+                        filter_id:filtro.id,
+                        filter_table:filtro.selectedTable.table_name,
+                        filter_type:"like",
+                        isGlobal:filtro.isGlobal,
+                        joins:[],
+                    }
+                ]
             };
-        const query = this.queryBuilderService.normalQuery([targetColumn], queryParams);
+        const selector = this.globalFilterService.assertSelectorQuery(filtro, this.globalFilters, this.dashboard.panels, queryParams, targetColumn, isDependentFiltersEnabled(this.dashboard.dashboard?.config));
+        const query = this.queryBuilderService.normalQuery([selector.column], selector.params, selector.queryMode);
         const res = await this.dashboardService.executeQuery(query).toPromise();
         
         const data = res[1].filter(item => !!item[0] || item[0] == '').map(item => ({ label: item[0], value: item[0] }));
@@ -1197,8 +1203,22 @@ export class GlobalFilterComponent implements OnInit {
         this.setGlobalFilterItems(filter);
     }
 
-    public setDropdownOpen(value: boolean): void {
+    public get isDependentFiltersOn(): boolean {
+        return isDependentFiltersEnabled(this.dashboard?.dashboard?.config);
+    }
+
+    public tooltipDependentFilters: string = $localize`:@@tooltipDependentFilters:Si está activado, las opciones de cada filtro solo muestran valores compatibles con los demás filtros del informe.`;
+
+    public async setDropdownOpen(value: boolean, filter?: any): Promise<void> {
         this.isDropdownOpen = value;
+        // Filter options depend on the other active filters, so they are refreshed every time
+        // the panel opens: the list may have gone stale after another filter changed.
+        if (value && isDependentFiltersEnabled(this.dashboard.dashboard?.config) && filter
+            && this.getFilterType(filter) !== 'date'
+            && (filter.selectedColumn || filter.column?.value)) {
+            await this.loadGlobalFiltersData(filter);
+            this.cdr.detectChanges();
+        }
     }
 
     public onAutocompleteFocus(filter: any): void {
