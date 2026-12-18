@@ -287,3 +287,6 @@ export const AI_ASSISTANT_MANAGEMENT_AVAILABLE: boolean = true;// true → AI as
 export const SHOW_EMPTY_VALUE_IN_FILTERS: boolean = false; // true → "Vacío" option shown in global filter dropdown/dialog for null-or-empty values | false → hidden
 export const HOME_SCREEN_PARTICLE_COLOR: string = ''; // any CSS color (e.g. '#00BFB3') for the particles and the lines between them | '' → default blue
 export const HOME_SCREEN_BACKGROUND_COLOR: string = ''; // any CSS color/background (e.g. '#F5F5F5') for the login background | '' → default light gradient
+/** Panel loading - initial query scheduling */
+export const PANEL_LOAD_QUEUE_ENABLED: boolean = false; // true → at most a few panels query the server at once, top-left first | false → every panel queries as soon as it is created
+export const PANEL_LAZY_VIEWPORT_LOAD_AFTER: number = 0; // N → the first N panels (top-left first) query at once and the rest only when they near the viewport | 0 → lazy loading disabled
