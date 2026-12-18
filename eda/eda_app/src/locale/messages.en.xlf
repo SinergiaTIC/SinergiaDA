@@ -5535,6 +5535,22 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Filtros de informe</source>
         <target>Report filters</target>
       </trans-unit>
+      <trans-unit id="dashboardMenuDependentFilters">
+        <source>Filtros dependientes</source>
+        <target>Dependent filters</target>
+      </trans-unit>
+      <trans-unit id="tooltipDependentFilters">
+        <source>Si está activado, las opciones de cada filtro solo muestran valores compatibles con los demás filtros del informe.</source>
+        <target>If enabled, each filter's options only show values compatible with the other filters in the report.</target>
+      </trans-unit>
+      <trans-unit id="dependentFiltersActivated">
+        <source>Filtros dependientes activados</source>
+        <target>Dependent filters enabled</target>
+      </trans-unit>
+      <trans-unit id="dependentFiltersDeactivated">
+        <source>Filtros dependientes desactivados</source>
+        <target>Dependent filters disabled</target>
+      </trans-unit>
       <trans-unit id="newTitlePanel">
         <source>Titulo Panel</source>
         <target>Panel title</target>

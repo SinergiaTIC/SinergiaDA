@@ -56,6 +56,12 @@
               (keydown.enter)="applyLiveDashboard()" (keydown.escape)="liveDashboardOpen = false" />
           </div>
         }
+      } @else if (item.id === 'dependentFilters') {
+        <!-- On/off setting of the report: green icon when enabled, grey when disabled -->
+        <div class="p-menuitem-link" (click)="onDependentFiltersClick($event)" [pTooltip]="item.tooltip" tooltipPosition="left">
+          <span class="p-menuitem-icon" [ngClass]="item.icon"></span>
+          <span class="p-menuitem-text">{{ item.label }}</span>
+        </div>
       } @else {
         <div class="p-menuitem-link" (click)="onFiltersItemClick($event, item)" [pTooltip]="item.tooltip" tooltipPosition="left">
           <span class="p-menuitem-icon" *ngIf="item.icon" [ngClass]="item.icon"></span>
