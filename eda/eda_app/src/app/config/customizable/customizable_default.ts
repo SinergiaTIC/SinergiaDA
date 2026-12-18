@@ -285,6 +285,6 @@ export const PROTECTED_MODEL_ADD_PERMISSION_BUTTON_ENABLED: boolean = false; // 
 export const PROTECTED_MODEL_DATA_SOURCES_ARRAY: string[] = []; // Array of all the protected data sources
 export const AI_ASSISTANT_MANAGEMENT_AVAILABLE: boolean = true;// true → AI assistant available | false → AI assistant disabled
 export const SHOW_EMPTY_VALUE_IN_FILTERS: boolean = false; // true → "Vacío" option shown in global filter dropdown/dialog for null-or-empty values | false → hidden
-export const APPLY_ACTIVE_FILTERS_TO_SELECTOR_VALUES: boolean = false; // true → selector value queries (autocomplete/dropdown) also apply the report's other active filters | false → selector queries list every value of the table
+export const ENABLE_PREFILTER_OPTION_IN_REPORTS: boolean = false; // true → selector value queries (autocomplete/dropdown) also apply the report's other active filters | false → selector queries list every value of the table
 export const HOME_SCREEN_PARTICLE_COLOR: string = ''; // any CSS color (e.g. '#00BFB3') for the particles and the lines between them | '' → default blue
 export const HOME_SCREEN_BACKGROUND_COLOR: string = ''; // any CSS color/background (e.g. '#F5F5F5') for the login background | '' → default light gradient
