@@ -42,9 +42,9 @@ export class MapUtilsService extends ApiService {
   public auxCoordinates: Array<Array<number>> = null;
   private zoom: number = null;
   public auxZoom: number = null;
-  public layerGroup = L.layerGroup([]);
-  private labelGroup = L.layerGroup([]);
-  private isSmallestValue: boolean;
+  // Marker layers per map instance: the main map and dialog previews must not
+  // share groups, or rendering on one map steals the labels from the other
+  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup; spiderGroup: L.LayerGroup }>();
 
   constructor(protected http: HttpClient, private _sanitizer: DomSanitizer) {
     super(http);
@@ -105,6 +105,10 @@ export class MapUtilsService extends ApiService {
           aggregated[numIdx] = group.reduce((s: number, p: any) => s + (p[numIdx] || 0), 0);
         }
         aggregated._clusterCount = group.length;
+        // Keep member coordinates (as [lat, lng]) so a double-click can zoom into the cluster
+        aggregated._clusterLatLngs = group.map((p: any) => [parseFloat(p[1]), parseFloat(p[0])]);
+        // Keep the full member rows so a cluster that cannot be separated can be spiderfied
+        aggregated._clusterMembers = group;
         result.push(aggregated);
       }
     }
@@ -122,13 +126,18 @@ export class MapUtilsService extends ApiService {
     // Therefore, numericValue is used as a relative value.
     // We take the first numeric value found after lat/lng as the radius.
     let numericValue: number;
-    let smallestValue: number = Infinity;
-    mapActualConfig["groups"] = mapActualConfig["groups"].reverse().map(function (v) {return v / 10;});
 
-    this.layerGroup.clearLayers();
-    this.labelGroup.clearLayers();
+    let groups = this.mapMarkerGroups.get(map);
+    if (!groups) {
+      groups = { layerGroup: L.layerGroup([]), labelGroup: L.layerGroup([]), spiderGroup: L.layerGroup([]) };
+      this.mapMarkerGroups.set(map, groups);
+    }
+    const { layerGroup, labelGroup, spiderGroup } = groups;
+    layerGroup.clearLayers();
+    labelGroup.clearLayers();
+    spiderGroup.clearLayers();
 
-    // Find numeric field and minimum value
+    // Find the numeric field and its min/max values to scale size and color
     for (const d of data) {
       let n = 0;
       d.forEach((label: any) => {
@@ -137,37 +146,89 @@ export class MapUtilsService extends ApiService {
         }
         n++;
       });
-      if (d[numericValue] < smallestValue) smallestValue = d[numericValue];
+    }
+    let minValue = Infinity;
+    let maxValue = -Infinity;
+    for (const d of data) {
+      const value = d[numericValue];
+      if (typeof value === "number") {
+        if (value < minValue) minValue = value;
+        if (value > maxValue) maxValue = value;
+      }
+    }
+    if (!isFinite(minValue)) {
+      minValue = 0;
+      maxValue = 0;
     }
 
+    // Clusters use the full configured gradient scaled by member count instead
+    // of their aggregated value, so larger clusters take the final color
+    const clusterGradientColors = [mapActualConfig['colors']?.[0], mapActualConfig['colors']?.[1]];
+    // Scale the cluster gradient by the counts visible on the map, so off-screen
+    // clusters do not compress the visible difference; fall back to all of them
+    const viewBounds = map.getBounds();
+    let minClusterCount = Infinity;
+    let maxClusterCount = -Infinity;
+    for (const d of data) {
+      if (d._clusterCount && viewBounds.contains(L.latLng(parseFloat(d[1]), parseFloat(d[0])))) {
+        if (d._clusterCount < minClusterCount) minClusterCount = d._clusterCount;
+        if (d._clusterCount > maxClusterCount) maxClusterCount = d._clusterCount;
+      }
+    }
+    if (!isFinite(minClusterCount)) {
+      for (const d of data) {
+        if (d._clusterCount) {
+          if (d._clusterCount < minClusterCount) minClusterCount = d._clusterCount;
+          if (d._clusterCount > maxClusterCount) maxClusterCount = d._clusterCount;
+        }
+      }
+    }
+    if (!isFinite(minClusterCount)) {
+      minClusterCount = 0;
+      maxClusterCount = 0;
+    }
+
+    // At max zoom a cluster can never be separated by zooming
+    const spiderfyAtMaxZoom = map.getZoom() >= map.getMaxZoom();
 
     for (const d of data) {
-      // Lower value case
-      if (d[numericValue] === smallestValue) this.isSmallestValue = true;
-      else this.isSmallestValue = false;
-
       // Circle configuration
-      const maxValue = Math.max(...data.map((x) => x[numericValue]), 0);
       const radius =
         typeof d[numericValue] === "number"
           ? MapUtilsService.scaledRadius(d[numericValue], maxValue)
           : 20;
       let color: string;
       if (mapActualConfig['logarithmicScale']) {
-        color = this.getLogColor(d[numericValue], mapActualConfig['colors'], mapActualConfig['groups']);
+        color = this.getLogColor(d[numericValue], minValue, maxValue, mapActualConfig['colors']);
       } else {
-        color = this.getColor(radius, data.length, mapActualConfig["colors"]);
+        color = this.getColor(d[numericValue], minValue, maxValue, mapActualConfig["colors"]);
       }
+      const fillColor = d._clusterCount
+        ? mapActualConfig['logarithmicScale']
+          ? this.getLogColor(d._clusterCount, minClusterCount, maxClusterCount, clusterGradientColors)
+          : this.getColor(d._clusterCount, minClusterCount, maxClusterCount, clusterGradientColors)
+        : color;
       const lat = parseFloat(d[0]); // / 1000000 / 2;
       const lon = parseFloat(d[1]); // / 10000;
       const properties = {
         weight: 1,
         radius: d._clusterCount ? Math.min(radius * 1.4, 35) : radius,
         color: d._clusterCount ? "white" : "black",
-        fillColor: color,
+        // Dashed border distinguishes clustered points from individual ones
+        dashArray: d._clusterCount ? "4 3" : undefined,
+        fillColor: fillColor,
         fillOpacity: 0.8,
+        // Avoid the map's native double-click zoom firing alongside the cluster zoom-in
+        bubblingMouseEvents: false,
       };
       if (lat && lon) {
+        if (d._clusterCount && spiderfyAtMaxZoom) {
+          // No cluster marker at max zoom: show its individual points fanned out
+          this.spiderfyMembers(
+            map, null, null, d, labels, linkedDashboardProps, mapActualConfig, numericValue, minValue, maxValue
+          );
+          continue;
+        }
         const circle = L.circleMarker(
           [lon, lat] as LatLngExpression,
           properties
@@ -176,32 +237,221 @@ export class MapUtilsService extends ApiService {
           className: "custom",
           autoPan: false,
         });
-        circle.on("mouseover", function (e) {
-          this.openPopup();
-        });
-        circle.on("mouseout", function (e) {
-          this.closePopup();
-        });
+        this.bindHoverPopup(circle);
+        let clickTimer: any = null;
+        let clusterLabel: L.Marker = null;
         circle.on("click", () => {
-          this.linkDashboard(d[2], linkedDashboardProps);
+          // Delay the linked dashboard so a double-click (cluster zoom) does not open it twice
+          clearTimeout(clickTimer);
+          clickTimer = setTimeout(() => {
+            this.linkDashboard(d[2], linkedDashboardProps);
+          }, 250);
+        });
+        circle.on("dblclick", () => {
+          // Double-click on a cluster zooms to its member points; the zoomend
+          // handler re-clusters so the individual points show up. Padding must
+          // exceed the largest marker radius (35px) so whole points stay inside.
+          clearTimeout(clickTimer);
+          if (d._clusterLatLngs?.length) {
+            const bounds = L.latLngBounds(d._clusterLatLngs);
+            // Identical coordinates (zero-area bounds) or no zoom left: zooming
+            // can never separate the members, so fan them out instead
+            if (bounds.getNorthEast().equals(bounds.getSouthWest()) || map.getZoom() >= map.getMaxZoom()) {
+              this.spiderfyMembers(
+                map, circle, clusterLabel, d, labels, linkedDashboardProps, mapActualConfig, numericValue, minValue, maxValue
+              );
+              return;
+            }
+            map.fitBounds(bounds, { padding: [50, 50] });
+            // fitBounds may settle off-target if the container size changed during
+            // the animation; once settled, refit if any member point is outside
+            let verified = false;
+            const ensureMemberPointsVisible = () => {
+              if (verified) return;
+              verified = true;
+              map.off("zoomend", ensureMemberPointsVisible);
+              map.off("moveend", ensureMemberPointsVisible);
+              const size = map.getSize();
+              const allInside = d._clusterLatLngs.every((latLng: any) => {
+                const point = map.latLngToContainerPoint(latLng);
+                return point.x >= 50 && point.y >= 50 && point.x <= size.x - 50 && point.y <= size.y - 50;
+              });
+              if (!allInside) {
+                map.fitBounds(bounds, { padding: [50, 50] });
+              }
+            };
+            map.once("zoomend", ensureMemberPointsVisible);
+            map.once("moveend", ensureMemberPointsVisible);
+            setTimeout(() => map.off("zoomend", ensureMemberPointsVisible), 2000);
+            setTimeout(() => map.off("moveend", ensureMemberPointsVisible), 2000);
+          }
         });
         if (d._clusterCount) {
           const icon = L.divIcon({
             className: '',
-            html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:11px;pointer-events:none">${d._clusterCount}</span>`,
+            html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:bold;font-size:10px;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid rgba(255,255,255,.7);border-radius:9px;padding:1px 6px;white-space:nowrap">${d._clusterCount}</span>`,
             iconSize: [0, 0],
           });
-          this.labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+          clusterLabel = L.marker([lon, lat] as LatLngExpression, { icon, interactive: false });
+          labelGroup.addLayer(clusterLabel);
+        } else {
+          // Overlay text on the point: initials when the first displayed field is text, its
+          // compact value otherwise; only when the circle is large enough to read it
+          const overlay = this.getPointLabel(d[2]);
+          if (overlay && radius >= 12) {
+            const icon = L.divIcon({
+              className: '',
+              html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
+              iconSize: [0, 0],
+            });
+            labelGroup.addLayer(L.marker([lon, lat] as LatLngExpression, { icon, interactive: false }));
+          }
         }
-        this.layerGroup.addLayer(circle);
+        layerGroup.addLayer(circle);
       }
     }
-    this.layerGroup.addTo(map);
-    this.labelGroup.addTo(map);
+    layerGroup.addTo(map);
+    labelGroup.addTo(map);
   };
 
-  private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {
-    if (linkedDashboard) {
+  // Open the popup on hover and keep it open while the pointer is over it, so
+  // embedded links stay clickable
+  private bindHoverPopup = (circle: L.CircleMarker): void => {
+    circle.on("mouseover", function () {
+      this.openPopup();
+      const popupEl = this.getPopup()?.getElement();
+      if (popupEl && !popupEl.dataset.hoverBound) {
+        popupEl.dataset.hoverBound = "1";
+        popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+          const markerEl = this.getElement();
+          const entered = ev.relatedTarget as Node | null;
+          if (markerEl && entered && markerEl.contains(entered)) return;
+          this.closePopup();
+        });
+      }
+    });
+    circle.on("mouseout", function (e) {
+      const popupEl = this.getPopup()?.getElement();
+      const entered = e.originalEvent?.relatedTarget as Node | null;
+      if (popupEl && entered && popupEl.contains(entered)) return;
+      this.closePopup();
+    });
+  };
+
+  // Fan out the members of a cluster that zoom cannot separate (identical
+  // coordinates or already at max zoom) around its location, as
+  // Leaflet.markercluster does when spiderfying at max zoom, so every member
+  // can be inspected on its own
+  private spiderfyMembers = (
+    map: L.Map,
+    circle: L.CircleMarker | null,
+    clusterLabel: L.Marker | null,
+    cluster: any,
+    labels: Array<any>,
+    linkedDashboardProps: LinkedDashboardProps,
+    mapActualConfig: any,
+    numericValue: number,
+    minValue: number,
+    maxValue: number,
+  ): void => {
+    const groups = this.mapMarkerGroups.get(map);
+    const members: Array<any> = cluster._clusterMembers || [];
+    if (!groups || members.length === 0) return;
+    // Manual expansion replaces any previous one; the automatic one (no cluster
+    // marker) accumulates every cluster of the current render
+    if (circle) groups.spiderGroup.clearLayers();
+
+    const centerLatLng = L.latLng(parseFloat(cluster[1]), parseFloat(cluster[0]));
+    const center = map.latLngToContainerPoint(centerLatLng);
+
+    // Members render exactly like individual points: same radius rule and color by value
+    const memberRadius = (member: any) =>
+      typeof member[numericValue] === "number"
+        ? MapUtilsService.scaledRadius(member[numericValue], maxValue)
+        : 20;
+    const memberColor = (member: any) => {
+      const value = member[numericValue];
+      return mapActualConfig['logarithmicScale']
+        ? this.getLogColor(value, minValue, maxValue, mapActualConfig['colors'])
+        : this.getColor(value, minValue, maxValue, mapActualConfig['colors']);
+    };
+
+    // Ring spacing follows the largest member marker so they never overlap, and
+    // the first ring leaves a visible leg segment (~40px) outside each marker
+    const maxMemberRadius = members.reduce((m: number, p: any) => Math.max(m, memberRadius(p)), 0);
+    const spacing = Math.max(24, maxMemberRadius * 2 + 4);
+    const ringDistance = (ring: number) => maxMemberRadius + 40 + ring * spacing;
+    const ringCapacity = (ring: number) =>
+      Math.max(6, Math.floor((2 * Math.PI * ringDistance(ring)) / spacing));
+
+    let ring = 0;
+    let capacity = ringCapacity(ring);
+    let indexInRing = 0;
+    for (const member of members) {
+      if (indexInRing >= capacity) {
+        ring++;
+        capacity = ringCapacity(ring);
+        indexInRing = 0;
+      }
+      const angle = (indexInRing / capacity) * 2 * Math.PI - Math.PI / 2;
+      const offset = L.point(Math.cos(angle) * ringDistance(ring), Math.sin(angle) * ringDistance(ring));
+      const memberLatLng = map.containerPointToLatLng(center.add(offset));
+      indexInRing++;
+
+      const radius = memberRadius(member);
+      const color = memberColor(member);
+
+      // The leg starts at the member marker's edge and converges on the
+      // (hidden) cluster center
+      const legStart = map.containerPointToLatLng(
+        center.add(offset.multiplyBy(1 - radius / ringDistance(ring)))
+      );
+      groups.spiderGroup.addLayer(
+        L.polyline([legStart, centerLatLng], {
+          color: "#333", weight: 2, opacity: 0.9, interactive: false,
+        })
+      );
+      const spider = L.circleMarker(memberLatLng, {
+        weight: 1,
+        radius,
+        color: "black",
+        fillColor: color,
+        fillOpacity: 0.8,
+        bubblingMouseEvents: false,
+      });
+      spider.bindPopup(this.makePopup(member, labels), { className: "custom", autoPan: false });
+      this.bindHoverPopup(spider);
+      spider.on("click", () => this.linkDashboard(member[2], linkedDashboardProps));
+      groups.spiderGroup.addLayer(spider);
+
+      // Same overlay text as individual points (initials or compact value)
+      const overlay = this.getPointLabel(member[2]);
+      if (overlay && radius >= 12) {
+        const icon = L.divIcon({
+          className: '',
+          html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
+          iconSize: [0, 0],
+        });
+        groups.spiderGroup.addLayer(L.marker(memberLatLng, { icon, interactive: false }));
+      }
+    }
+    groups.spiderGroup.addTo(map);
+    if (!circle) return;
+
+    // The cluster marker (and its count badge) is hidden while its members are fanned out
+    circle.closePopup();
+    groups.layerGroup.removeLayer(circle);
+    if (clusterLabel) groups.labelGroup.removeLayer(clusterLabel);
+
+    // Any pan or zoom brings the members back to the cluster's real position
+    map.once("movestart zoomstart", () => {
+      groups.spiderGroup.clearLayers();
+      groups.layerGroup.addLayer(circle);
+      if (clusterLabel) groups.labelGroup.addLayer(clusterLabel);
+    });
+  };
+
+  private linkDashboard = (value, linkedDashboard: LinkedDashboardProps) => {    if (linkedDashboard) {
       const props = linkedDashboard;
       const url =
         window.location.href.substr(
@@ -213,19 +463,59 @@ export class MapUtilsService extends ApiService {
     }
   };
 
+  // First letter of up to two words of the value, uppercase ("" for non-string values)
+  private getInitials = (value: any): string => {
+    if (typeof value !== "string") return "";
+    return value
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join("")
+      .toUpperCase();
+  };
+
+  // Overlay label for a point: initials when the value is text, its compact value otherwise
+  private getPointLabel = (value: any): string => {
+    if (typeof value === "string") return this.getInitials(value);
+    if (typeof value === "number") return this.formatCompactValue(value);
+    return "";
+  };
+
+  // Compact number for the point overlay (e.g. 1,2k / 3,4M), same decimal style as the GeoJSON popup
+  private formatCompactValue = (value: number): string => {
+    if (Math.abs(value) >= 1e9) return (value / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "B";
+    if (Math.abs(value) >= 1e6) return (value / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "M";
+    if (Math.abs(value) >= 1e3) return (value / 1e3).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "k";
+    return value.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  };
+
+  // Pick black or white text for maximum contrast against a hex background color
+  private getContrastColor = (hex: string): string => {
+    if (typeof hex !== "string" || !hex.startsWith("#") || hex.length < 7) return "#fff";
+    const { r, g, b } = this.hexToRgb(hex);
+    const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+    return luminance > 150 ? "#000" : "#fff";
+  };
+
   private makePopup = (data: any, labels: Array<string>): string => {
     const me = this;
     let div = "";
     if (data._clusterCount) {
-      div += `<div><strong>${data._clusterCount} ${$localize`:@@mapClusteredPoints:puntos agrupados`}</strong></div>`;
+      // Clustered points show only the count: their fields come from different records
+      return (
+        `<div><strong>${data._clusterCount} ${$localize`:@@mapClusteredPoints:puntos agrupados`}</strong></div>` +
+        `<div class="popup-hint">${$localize`:@@mapClusterDoubleClick:Doble clic para expandir`}</div>`
+      );
     }
-    for (let i = 2; i < 4; i++) {
-      if (data[i] !== undefined) {
+    // Show every field beyond the coordinates, not just the first two
+    for (let i = 2; i < labels.length; i++) {
+      if (data[i] !== undefined && data[i] !== null) {
         const label = labels[i] !== undefined ? labels[i] : `Field ${i-1}`;
         div += `<div> ${me._sanitizer.sanitize(
           SecurityContext.HTML,
           label
-        )} :  ${data[i]} </div>`;
+        )} :  <strong>${data[i]}</strong> </div>`;
       }
     }
     return `` + div;
@@ -271,7 +561,7 @@ export class MapUtilsService extends ApiService {
         div += `<div> ${me._sanitizer.sanitize(
           SecurityContext.HTML,
           labels[i]
-        )} :  ${value} </div>`;
+        )} :  <strong>${value}</strong> </div>`;
       } else {
         div = `<div> No data </div>`;
       }
@@ -279,64 +569,37 @@ export class MapUtilsService extends ApiService {
     return `` + div;
   };
 
-  public getColor = (radius: number, length: number, colorLimits: string[]) => {
-    // Generate the color array based on the number of data points and the initial & final color.
-    if (this.isSmallestValue) return colorLimits[0];
-    let colorArray: string[];
-    colorArray = this.generateColorArray(length, colorLimits);
-    return colorArray[Math.floor(25 / (radius + 0.000001)) % 10];
+  /** Color for a value, interpolated between colors[0] (min value) and colors[1] (max value) */
+  public getColor = (value: number, min: number, max: number, colors: string[]) => {
+    return this.getValueColor(value, min, max, colors, false);
   };
 
-  public getLogColor = (radius: number, colorLimits: string[], logScale: number[]) => {
-    // Generate a logarithmic color array based on the number of data points and the initial & final color.
-    const color: string = this.generateColorLogArray(colorLimits, radius, logScale);
-    return color;
+  /** Same as getColor, but the value is scaled logarithmically */
+  public getLogColor = (value: number, min: number, max: number, colors: string[]) => {
+    return this.getValueColor(value, min, max, colors, true);
   };
 
-  private generateColorLogArray(colors: string[], value: any, logScale: number[]) {    
-    // Gradient array creation.
-    const colorGradient: string[] = this.getArrayGradient(colors, logScale.length); 
-    // Color assignment by values
-    const index = this.getLogRange(value, logScale);
-    return colorGradient[index];
+  private getValueColor(value: number, min: number, max: number, colors: string[], logarithmic: boolean) {
+    const t = this.normalizeValue(value, min, max, logarithmic);
+    // Alternative: colors may be undefined for panels created before color settings existed
+    const from = this.hexToRgb(colors[0] ?? "#000000");
+    const to = this.hexToRgb(colors[1] ?? "#ffffff");
+    const r = Math.round(from.r + (to.r - from.r) * t);
+    const g = Math.round(from.g + (to.g - from.g) * t);
+    const b = Math.round(from.b + (to.b - from.b) * t);
+    return this.rgbToHex(r, g, b);
   }
 
-  getArrayGradient(colors: string[], intervals: number) {
-    const gradient: string[] = [];
-    for (let i = 0; i < intervals; i++) {
-      const pos = i / (intervals - 1); // Normalización entre 0 y 1
-      const r = Math.round(this.hexToRgb(colors[0]).r * (1 - pos) + this.hexToRgb(colors[1]).r * pos);
-      const g = Math.round(this.hexToRgb(colors[0]).g * (1 - pos) + this.hexToRgb(colors[1]).g * pos);
-      const b = Math.round(this.hexToRgb(colors[0]).b * (1 - pos) + this.hexToRgb(colors[1]).b * pos);
-      gradient.push(this.rgbToHex(r, g, b));
+  private normalizeValue(value: number, min: number, max: number, logarithmic: boolean) {
+    if (typeof value !== "number") return 0;
+    if (max === min) return 0.5;
+    // Logarithmic scale needs positive values; falls back to linear normalization otherwise
+    if (logarithmic && min > 0) {
+      const lo = Math.log10(min);
+      const hi = Math.log10(max);
+      return Math.min(1, Math.max(0, (Math.log10(Math.max(value, min)) - lo) / (hi - lo)));
     }
-    return gradient;
-  }
-
-  getLogRange(value: number,logScale: number[]): number  {
-    for (let i = 0; i <= logScale.length; i++) {
-      if (value <= logScale[i] ||(value >= logScale[i] && value <= logScale[i + 1]) ||i === logScale.length - 1) 
-        return i;
-    }
-    return logScale.length - 2;
-  }
-
-  private generateColorArray(length: number, colors: string[]) {
-    // We convert to RGB to obtain numeric values that can be divided by the number of data points.
-    // After dividing, the corresponding RGB code is converted to HEX and returned (RGB could also be used directly).
-    let gradient = [];
-
-    for (let i = 0; i < length - 1; i++) {
-      const factor = i / length;
-      // RGB code construction using start color, end color, and a multiplier
-      const r = this.interpolate(this.hexToRgb(colors[1]).r,this.hexToRgb(colors[0]).r,factor);
-      const g = this.interpolate(this.hexToRgb(colors[1]).g,this.hexToRgb(colors[0]).g,factor);
-      const b = this.interpolate(this.hexToRgb(colors[1]).b,this.hexToRgb(colors[0]).b,factor);
-      //RGB to HEX
-      gradient.push(this.rgbToHex(r, g, b));
-    }
-    // Returned value in HEX format
-    return gradient;
+    return Math.min(1, Math.max(0, (value - min) / (max - min)));
   }
 
   // Conversion functions
@@ -351,11 +614,6 @@ export class MapUtilsService extends ApiService {
 
   private rgbToHex(r: number, g: number, b: number) {
     return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-  }
-
-  // Function to get intermediate value
-  private interpolate(start: number, end: number, factor: number) {
-    return Math.round(start + (end - start) * factor);
   }
 
   static scaledRadius = (val: number, maxVal: number): number => {

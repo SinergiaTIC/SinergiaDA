@@ -44,10 +44,10 @@ export class EdaMapComponent implements OnInit, AfterViewInit, AfterViewChecked 
     if (this.inject.assignedColors && Array.isArray(this.inject.assignedColors) && this.inject.assignedColors.length >= 2) {
       this.assignedColors = this.inject.assignedColors;
     } else {
-      // Create default colors
+      // Create default colors using the first and the last of the 8 colors shown in the palette preview
       this.assignedColors = [
-        {value: 'start', color: this.paletaActual[this.paletaActual.length - 1]},
-        {value: 'end', color: this.paletaActual[0]}
+        {value: 'start', color: this.paletaActual[0]},
+        {value: 'end', color: this.paletaActual[Math.min(7, this.paletaActual.length - 1)]}
       ];
     }
 

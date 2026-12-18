@@ -138,8 +138,23 @@ export class EdaGeoJsonMapComponent implements OnInit, AfterViewInit, AfterViewC
       );
       layer.on("mouseover", function () {
         layer.openPopup();
+        const popupEl = layer.getPopup()?.getElement();
+        if (popupEl && !popupEl.dataset.hoverBound) {
+          popupEl.dataset.hoverBound = "1";
+          // Keep the popup open while the pointer is over it so embedded links stay clickable
+          popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+            const layerEl = layer.getElement();
+            const entered = ev.relatedTarget as Node | null;
+            if (layerEl && entered && layerEl.contains(entered)) return;
+            layer.closePopup();
+          });
+        }
       });
-      layer.on("mouseout", function () {
+      layer.on("mouseout", function (e) {
+        // Keep the popup open when the pointer moves onto it so embedded links stay clickable
+        const popupEl = layer.getPopup()?.getElement();
+        const entered = e.originalEvent?.relatedTarget as Node | null;
+        if (popupEl && entered && popupEl.contains(entered)) return;
         layer.closePopup();
       });
       layer.on("click", (mouseevent, data) => {
