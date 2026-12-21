@@ -13,6 +13,26 @@ export function getVisualizationPlugin(type: string): IVisualizationPlugin | und
 }
 
 /**
+ * Picks the text for the active UI language from a per-language map, falling
+ * back to the source language ('es') and then to the plain fallback string.
+ */
+function pluginText(texts: Record<string, string> | undefined, fallback?: string): string {
+    const locale = (($localize as any)?.locale || 'es') as string;
+    const lang = String(locale).split('-')[0].toLowerCase();
+    return texts?.[lang] ?? texts?.es ?? fallback ?? '';
+}
+
+/** Label shown in the chart-type selector for a visualization plugin. */
+export function getVisualizationPluginLabel(plugin: IVisualizationPlugin): string {
+    return pluginText(plugin.labels, plugin.label);
+}
+
+/** Explanation shown when the plugin data requirements are not met. */
+export function getVisualizationPluginDescription(plugin: IVisualizationPlugin): string {
+    return pluginText(plugin.descriptions, plugin.description);
+}
+
+/**
  * Evaluates the declarative dataRequirements of a plugin against the output of
  * ChartUtilsService.describeData() ({ totalColumns, numericColumns, otherColumns,
  * coordinateColumns, query }).

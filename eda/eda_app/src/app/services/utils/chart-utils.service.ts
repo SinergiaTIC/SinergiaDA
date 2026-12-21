@@ -18,6 +18,7 @@ import { DEFAULT_PALETTE_COLOR } from '@eda/configs/customizable/customizable_me
 import { StyleProviderService } from '@eda/services/service.index';
 import { IVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin.interface';
 import { VISUALIZATION_PLUGINS } from '@eda/plugins/visualization-plugins/visualization-plugin-registry';
+import { getVisualizationPluginLabel } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 import { color } from 'd3';
 
 export interface EdaChartType {
@@ -98,7 +99,7 @@ export class ChartUtilsService {
         // Visualization plugins add their types at build time; ngIf/tooManyData start
         // disabled and are re-evaluated by PanelInteractionUtils.verifyData().
         ...VISUALIZATION_PLUGINS.map((plugin: IVisualizationPlugin) => ({
-            label: plugin.label,
+            label: getVisualizationPluginLabel(plugin),
             value: plugin.type,
             subValue: plugin.type,
             icon: 'pi pi-exclamation-triangle',

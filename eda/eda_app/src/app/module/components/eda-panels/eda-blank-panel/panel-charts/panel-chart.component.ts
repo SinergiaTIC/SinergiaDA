@@ -1841,6 +1841,7 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
     public updateComponent() {
         if (this.componentRef && !['table', 'crosstable'].includes(this.props.chartType)) {
             try {
+                const plugin = getVisualizationPlugin(this.props.chartType);
                 // Charts ChartJS
                 if (['doughnut', 'polarArea', 'bar', 'horizontalBar', 'line', 'area', 'barline', 'histogram', 'pyramid', 'radar'].includes(this.props.chartType)) {
                     this.updateChartJSColors();
@@ -1862,8 +1863,8 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
                 }
                 // Visualization plugins re-render with a fresh inject payload (palette,
                 // dimensions and styles may all have changed), like the core D3 charts.
-                else if (getVisualizationPlugin(this.props.chartType)) {
-                    this.renderVisualizationPlugin(getVisualizationPlugin(this.props.chartType));
+                else if (plugin) {
+                    this.renderVisualizationPlugin(plugin);
                 }
             } catch (err) {
                 console.error('Error en updateComponent:', err);

@@ -1,4 +1,4 @@
-import { getVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
+import { getVisualizationPlugin, getVisualizationPluginDescription } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 
 export const EbpUtils = {
 
@@ -114,7 +114,7 @@ export const EbpUtils = {
     }
 
     const plugin = getVisualizationPlugin(value);
-    if (plugin) return plugin.description || '';
+    if (plugin) return getVisualizationPluginDescription(plugin);
 
     return description;
   },

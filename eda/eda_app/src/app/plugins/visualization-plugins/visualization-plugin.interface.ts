@@ -22,15 +22,16 @@ import { Type } from '@angular/core';
 export interface IVisualizationPlugin {
     /** Persisted as `panel.content.chart` and used as the dispatch key. */
     type: string;
+    /** Fallback (source) label; `labels` wins when present. */
     label: string;
-    /** Optional translation tag, reserved for per-language labels. */
-    i18n?: string;
+    /** Per-language labels keyed by language code ('es', 'ca', 'en', ...). */
+    labels?: Record<string, string>;
     /** Material icon name shown in the chart-type selector. */
     icon?: string;
-    /** Plain-text explanation shown when the data requirements are not met. */
+    /** Fallback (source) explanation shown when the data requirements are not met. */
     description?: string;
-    /** Render family; 'chartjs' makes the panel re-render on font/size changes. */
-    family?: VisualizationFamily;
+    /** Per-language explanations keyed by language code. */
+    descriptions?: Record<string, string>;
     component: Type<any>;
     /** Standalone dialog component; receives `controller` (EdaDialogController). */
     configDialog?: Type<any>;
@@ -38,8 +39,6 @@ export interface IVisualizationPlugin {
     /** Opt-in: clicks emitted by the component open the filter flow. */
     clickFilters?: boolean;
 }
-
-export type VisualizationFamily = 'chartjs' | 'd3' | 'map' | 'other';
 
 /** Query-shape requirements evaluated against ChartUtilsService.describeData(). */
 export interface VisualizationDataRequirements {

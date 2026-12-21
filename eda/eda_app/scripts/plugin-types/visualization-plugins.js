@@ -19,13 +19,14 @@ module.exports = {
                     '    {',
                     `        type: '${p.type}',`,
                     `        label: '${p.label}',`,
-                    `        i18n: '${p.i18n || ''}',`,
                     `        icon: '${p.icon || ''}',`,
                     `        description: '${p.description || ''}',`,
-                    `        family: '${p.family || 'other'}',`,
                 ];
-                if (p.permissions && p.permissions.length > 0) {
-                    lines.push(`        permissions: [${p.permissions.map((x) => `'${x}'`).join(', ')}],`);
+                if (p.labels !== undefined && p.labels !== null) {
+                    lines.push(`        labels: ${JSON.stringify(p.labels)},`);
+                }
+                if (p.descriptions !== undefined && p.descriptions !== null) {
+                    lines.push(`        descriptions: ${JSON.stringify(p.descriptions)},`);
                 }
                 if (p.dataRequirements !== undefined && p.dataRequirements !== null) {
                     lines.push(`        dataRequirements: ${JSON.stringify(p.dataRequirements)},`);
