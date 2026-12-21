@@ -36,6 +36,7 @@ eda/eda_mcp/dist
 eda/eda_mcp/node_modules
 #APP plugin-Registry
 eda/eda_app/src/app/plugins/page-plugins/page-plugin-registry.ts
+eda/eda_app/src/app/plugins/visualization-plugins/visualization-plugin-registry.ts
 #APP generated customizable merge (apply-overwrites.js output; defaults stay pristine)
 eda/eda_app/src/app/config/customizable/customizable_merged.ts
 #APP generated i18n merge (i18n-merge.js output; base and custom files stay pristine)
