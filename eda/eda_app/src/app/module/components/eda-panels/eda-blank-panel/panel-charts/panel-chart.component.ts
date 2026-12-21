@@ -1861,7 +1861,7 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
         const config = this.props.config.getConfig();
         const assignedColors = config['assignedColors'];
 
-        this.props.config.setConfig(new KpiConfig(assignedColors));
+        this.props.config.setConfig(new KpiConfig({ ...config, assignedColors }));
         // Re-render KPI from scratch
         this.renderEdaKpiChart();
     }

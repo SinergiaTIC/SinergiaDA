@@ -1,7 +1,9 @@
-import oracledb, { Connection } from 'oracledb';
+import type { Connection } from 'oracledb';
+import { getOracleClient } from './oracle-client';
 import { AbstractConnection } from '../abstract-connection';
 import { AggregationTypes } from '../../../module/global/model/aggregation-types';
 import { OracleBuilderService } from '../../query-builder/qb-systems/oracle-builder.service';
+import { formatDbError } from '../db-error-format';
 
 /**
  * WARNING !! La resposta de oracledb dóna problemes de format (objecte, array) ??
@@ -24,6 +26,7 @@ export class OracleConnection extends AbstractConnection {
     }
 
     async getclient() {
+        const oracledb = getOracleClient();
         const connectString = parseInt(this.config.sid) === 1 ?
             `(DESCRIPTION =
                 (ADDRESS = (PROTOCOL = TCP)(HOST = ${this.config.host})(PORT = ${this.config.port}))
@@ -46,6 +49,9 @@ export class OracleConnection extends AbstractConnection {
             console.log('\x1b[32m%s\x1b[0m', 'Connecting to Oracle database...\n');
             this.itsConnected();
             console.log('Me he conectado a Oracle correctamente');
+        } catch (err) {
+            console.error(formatDbError(err, `targetHost=${this.config?.host} targetPort=${this.config?.port} database=${this.config?.database}`));
+            throw err;
         } finally {
             if (this.client) {
                 try {
@@ -171,7 +177,7 @@ export class OracleConnection extends AbstractConnection {
             return result.rows;
 
         } catch (err) {
-            console.log(err);
+            console.error(formatDbError(err, `targetHost=${this.config?.host} targetPort=${this.config?.port} database=${this.config?.database}`));
             throw err;
         } finally {
             if (client) {
