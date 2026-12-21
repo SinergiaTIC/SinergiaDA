@@ -8,10 +8,14 @@
 export const meta = {
     type: 'calendar',
     label: 'Calendario',
-    i18n: '',
+    labels: { es: 'Calendario', ca: 'Calendari', en: 'Calendar' },
     icon: 'calendar_month',
     description: 'El calendario necesita una fecha agregada por día y un valor numérico',
-    family: 'd3',
+    descriptions: {
+        es: 'El calendario necesita una fecha agregada por día y un valor numérico',
+        ca: 'El calendari necessita una data agregada per dia i un valor numèric',
+        en: 'The calendar needs a date aggregated by day and a numeric value',
+    },
     dataRequirements: { minColumns: 2, maxColumns: 2, dateMin: 1, numericMin: 1 },
     componentFile: './calendar.component',
     componentExport: 'CalendarComponent',

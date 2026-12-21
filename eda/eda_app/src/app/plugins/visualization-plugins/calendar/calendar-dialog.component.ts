@@ -7,7 +7,7 @@ import { InputSwitchModule } from 'primeng/inputswitch';
 import { InputTextModule } from 'primeng/inputtext';
 import { EdaDialog2Component, EdaDialogCloseEvent } from '@eda/shared/components/shared-components.index';
 import { ChartsPalettes } from '@eda/configs/customizable/customizable_merged';
-import { CalendarComponent, CalendarConfig } from './calendar.component';
+import { CalendarComponent, CalendarConfig, extractCalendarConfig } from './calendar.component';
 import { VisualizationInject } from '../visualization-plugin.interface';
 
 /**
@@ -58,7 +58,7 @@ export class CalendarDialogComponent implements OnInit, OnDestroy {
     public previewInject: VisualizationInject;
 
     ngOnInit(): void {
-        const saved = this.controller?.params?.panelChart?.config?.getConfig?.() || {};
+        const saved = extractCalendarConfig(this.controller?.params?.panelChart?.config?.getConfig?.() || {});
         this.form = { ...CalendarComponent.voidConfig(), ...saved };
         delete (this.form as any).scheme;
         const source = this.controller?.params?.instance?.inject;
@@ -147,7 +147,9 @@ export class CalendarDialogComponent implements OnInit, OnDestroy {
         // Persist the resolved colors so the panel keeps them even if the
         // report palette changes later.
         const colors = this.resolveColors();
-        this.controller?.close(EdaDialogCloseEvent.UPDATE, { ...this.form, startColor: colors.start, endColor: colors.end });
+        // The core merges this partial into output.config; nesting under
+        // plugin.calendar keeps the plugin keys away from core config keys.
+        this.controller?.close(EdaDialogCloseEvent.UPDATE, { plugin: { calendar: { ...this.form, startColor: colors.start, endColor: colors.end } } });
     }
 
     close(): void {

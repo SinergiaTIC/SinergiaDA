@@ -50,6 +50,22 @@ export interface CalendarConfig {
 }
 
 /**
+ * Reads the calendar config from a saved panel config. The current shape is
+ * `plugin.calendar`; saves from earlier builds kept the calendar keys at the
+ * root, which are still accepted as a fallback.
+ */
+export function extractCalendarConfig(saved: any): Partial<CalendarConfig> {
+    const section = saved?.plugin?.calendar;
+    if (section && typeof section === 'object') return section;
+    if (!saved || typeof saved !== 'object') return {};
+    const legacy: Partial<CalendarConfig> = {};
+    for (const key of Object.keys(CalendarComponent.voidConfig())) {
+        if (key in saved) (legacy as any)[key] = saved[key];
+    }
+    return legacy;
+}
+
+/**
  * D3 heatmap calendar (reference: observablehq.com/@d3/calendar/2): one cell
  * per day, weekday rows, month-aligned columns. Years stack one per line by
  * default (or side by side). Colors ramp from the minimum color to the maximum
@@ -136,12 +152,14 @@ export class CalendarComponent implements OnInit, OnChanges, OnDestroy {
         if (this.root) this.root.selectAll('*').remove();
     }
 
-    getConfig(): CalendarConfig {
-        return { ...this.config };
+    getConfig(): any {
+        // The plugin config lives under output.config.plugin.calendar, away from
+        // the core config keys (assignedColors, paletteName, ...).
+        return { plugin: { calendar: { ...this.config } } };
     }
 
     private loadConfig(): void {
-        const saved = (this.inject?.config || {}) as CalendarConfig;
+        const saved = extractCalendarConfig(this.inject?.config || {});
         this.config = { ...CalendarComponent.voidConfig(), ...saved };
         delete (this.config as any).scheme;   // legacy field from earlier builds
         this.applyPaletteColors();
