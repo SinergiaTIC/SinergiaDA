@@ -269,6 +269,7 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
         this.componentRef = this.entry.createComponent(plugin.component);
         this.componentRef.instance.inject = inject;
         const instance = this.componentRef.instance;
+        this.chartClickSubscription?.unsubscribe();
         if (instance.onClick) {
             this.chartClickSubscription = instance.onClick.subscribe(
                 (event) => this.onChartClick.emit({...event, query: this.props.query})
