@@ -1,4 +1,9 @@
 import DataSource from '../../module/datasource/model/datasource.model';
+
+export interface ExecQueryOptions {
+    signal?: AbortSignal;
+}
+
 export abstract class AbstractConnection {
 
     config: any;
@@ -28,9 +33,9 @@ export abstract class AbstractConnection {
 
     abstract generateDataModel(optimize: number, filters:string, name?:string): Promise<any>;
 
-    abstract execQuery(query: string): Promise<any>;
+    abstract execQuery(query: string, options?: ExecQueryOptions): Promise<any>;
 
-    abstract execSqlQuery(query: string): Promise<any>;
+    abstract execSqlQuery(query: string, options?: ExecQueryOptions): Promise<any>;
 
     abstract getQueryBuilded(queryData: any, dataModel: any, user: any, limit?: any): Promise<any>;
 
