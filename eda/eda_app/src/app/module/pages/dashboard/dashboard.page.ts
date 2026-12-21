@@ -326,10 +326,9 @@ export class DashboardPage implements OnInit {
     private initializeGridsterOptions(): void {
     this.gridsterOptions = {
       gridType: GridType.VerticalFixed, // General Gridster configuration: enables vertical scrolling and generated items have fixed size.
-      compactType: CompactType.None, // Controls the compaction setting in gridster
+      compactType: CompactType.CompactUp, // Panels pushed down by a move float back up into free space, so the report does not keep growing
       displayGrid: DisplayGrid.OnDragAndResize, // Configures the gridster grid display
       pushItems: true, // Makes elements automatically rearrange
-      pushDirections: { north: false, east: true, south: true, west: true }, // Dragging a panel up must push the panels downwards: pushing north fails for panels in the top rows, which made the move revert.
       avoidOverlapped: true, // Ensures there are no overlaps
       swap: true,
       draggable: {
