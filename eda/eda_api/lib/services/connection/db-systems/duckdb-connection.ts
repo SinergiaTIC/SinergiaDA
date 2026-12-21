@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { DuckDBBuilderService } from '../../query-builder/qb-systems/duckdb-builder.service';
 import { AbstractConnection } from '../abstract-connection';
 import { AggregationTypes } from '../../../module/global/model/aggregation-types';
+import { formatDbError } from '../db-error-format';
 
 let duckdbModule: typeof import('@duckdb/node-api');
 
@@ -106,6 +107,7 @@ export class DuckDBConnection extends AbstractConnection {
             await this.registerCsvFiles(conn);
             this.itsConnected();
         } catch (err) {
+            console.error(formatDbError(err, `database=${this.config?.database}`));
             throw err;
         } finally {
             if (instance) instance.closeSync();
@@ -120,7 +122,7 @@ export class DuckDBConnection extends AbstractConnection {
             await this.registerCsvFiles(conn);
             return await this.runQuery(conn, query);
         } catch (err) {
-            console.log(err);
+            console.error(formatDbError(err, `database=${this.config?.database}`));
             throw err;
         } finally {
             if (instance) instance.closeSync();

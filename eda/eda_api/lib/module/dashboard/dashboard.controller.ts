@@ -16,6 +16,7 @@ import { DateUtil } from '../../utils/date.util'
 import { QueryModeUtil } from '../../utils/query-mode.util'
 import _ from 'lodash'
 import { getDbErrorMessage, resolveDbLang } from './DbErrorMessages'
+import { formatDbError } from '../../services/connection/db-error-format'
 const cache_config = require('../../../config/cache.config')
 const eda_api_config = require('../../../config/eda_api_config');
 export class DashboardController {
@@ -1735,7 +1736,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   return res.status(200).json(output);
 
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=EDA`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'EDA', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -1965,6 +1966,17 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   }
 
   /**
+   * Tells whether a SQL expression references a table. The name is matched as a whole identifier
+   * (not as a substring): with indexOf, a forbidden table "orders" blocked "v_orders", and tables
+   * named "a" or "b" blocked any query containing those letters.
+   */
+  static sqlReferencesTable(sql: string, table: string): boolean {
+    if (!sql || !table) return false;
+    const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`, 'i').test(sql);
+  }
+
+  /**
    * Executa una consulta SQL  per un dashboard
    */
   static async execSqlQuery(req: Request, res: Response, next: NextFunction) {
@@ -2002,15 +2014,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         uniquesForbiddenTables = [];
       }
 
-      let notAllowedQuery = false
-      uniquesForbiddenTables.forEach(table => {
-        if (req.body.query.SQLexpression.indexOf(table) >= 0) {
-          notAllowedQuery = true
-        }
-      })
+      const notAllowedQuery = uniquesForbiddenTables.some(table =>
+        DashboardController.sqlReferencesTable(req.body.query.SQLexpression, table)
+      )
       if (notAllowedQuery) {
         console.log('Not allowed table in query')
-        return res.status(200).json([['noDataAllowed'], []])
+        return res.status(200).json([['noDataAllowed'], [[]]])
       }
 
       if (!req.body.query?.forSelector) {
@@ -2022,7 +2031,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         );
         if (mandatoryFilterMissing) {
           console.log('a mandatory global filter has no value, query blocked')
-          return res.status(200).json([['mandatoryFilterMissing'], []])
+          return res.status(200).json([['mandatoryFilterMissing'], [[]]])
         }
       }
 
@@ -2164,7 +2173,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       }
 
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=SQL`))
       insertServerLog(req, 'error', 'PanelQueryFailed', req.user?.name, await buildPanelQueryErrorType(req.body?.dashboard, err, 'SQL', builtQuery));
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
@@ -2198,7 +2207,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       return 'Error';
     }
 
-    return DashboardController.parseDbErrorMySQL(err, lang);
+    return DashboardController.parseDbConnectionError(err, lang);
   }
 
   static resolveDbErrorLangFromRequest(req: Request): string {
@@ -2225,11 +2234,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
   }
 
   /**
-   * Parses a MySQL/MariaDB error and returns a localized descriptive message for the user.
+   * Parses a DB error from any connector and returns a localized descriptive message for the user.
+   * Some drivers (e.g. the "vertica" npm package) reject with a plain string instead of an Error.
    */
-  static parseDbErrorMySQL(err: any, lang?: string | false): string {
-    const msg: string = err?.message || '';
-    const code: string = err?.code || '';
+  static parseDbConnectionError(err: any, lang?: string | false): string {
+    const msg: string = typeof err === 'string' ? err : (err?.message || '');
+    const code: string = typeof err === 'string' ? '' : (err?.code || '');
     const l = resolveDbLang(lang);
 
     // Error number: 1054; Symbol: ER_BAD_FIELD_ERROR
@@ -2266,12 +2276,15 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       return getDbErrorMessage('lockTimeout', l);
     }
 
-    // Node.js connection errors
-    if (code === 'ECONNREFUSED' || code === 'ER_GET_CONNECTION_TIMEOUT') {
+    // Connection-refused errors across connectors: Node net errors (code), mssql's ESOCKET (code),
+    // and drivers with no error code at all (oracledb, vertica) detected via the message text.
+    const connRefusedPattern = /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|Cannot connect\.\s*No listener|Failed to connect to/i;
+    if (code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ER_GET_CONNECTION_TIMEOUT' ||
+        code === 'ESOCKET' || connRefusedPattern.test(msg)) {
       return getDbErrorMessage('connectionRefused', l);
     }
 
-    // Generic fallback with the original MySQL/MariaDB message
+    // Generic fallback with the original driver message
     if (msg) {
       const truncated = msg.length > 500 ? msg.substring(0, 500) + '...' : msg;
       return getDbErrorMessage('generic', l, truncated);
@@ -2418,7 +2431,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const output = [labels, results]
       return res.status(200).json(output)
     } catch (err) {
-      console.log(err)
+      console.error(formatDbError(err, `dashboard=${req.body?.dashboard?.dashboard_id} panel=${req.body?.dashboard?.panel_id} mode=VIEW`))
       next(new HttpException(500, await DashboardController.buildDbErrorMessageForRequest(err, req)))
     }
   }
@@ -2694,8 +2707,7 @@ export async function buildPanelQueryErrorType(dashboard: any, err: any, mode: s
       console.error('Error enriching panel query error type:', lookupErr);
     }
   }
-  const rawMessage = (err && (err.message || (err.toString && err.toString()))) || 'unknown_error'
-  const safeMessage = rawMessage.toString().replace(/\|,\|/g, ' ').replace(/\s+/g, ' ').substring(0, 180)
+  const safeMessage = formatDbError(err).replace(/\|,\|/g, ' ').substring(0, 500)
   const rawSql = (sqlQuery || '').toString()
   const rawSqlTrimmed = rawSql.length > 6000 ? rawSql.substring(0, 6000) : rawSql
   const safeSqlB64 = Buffer.from(rawSqlTrimmed, 'utf8').toString('base64')
