@@ -12,7 +12,7 @@ import { InputSwitchModule } from 'primeng/inputswitch';
 import { DashboardService, FilterType, ChartUtilsService, AlertService, OrdenationType, ColumnUtilsService, FormatDates, QueryBuilderService} from '@eda/services/service.index';
 import { EdaDialog, EdaDialogCloseEvent, EdaDialog2Component, EdaDialogAbstract, DatePickerComponent } from '@eda/shared/components/shared-components.index';
 import { getDynamicRangeLabel } from '@eda/shared/components/date-picker/date-filter-display.util';
-import { AGG_TYPES } from '@eda/configs/customizable/customizable_merged';
+import { AGG_TYPES, SHOW_DATE_NAVIGATION } from '@eda/configs/customizable/customizable_merged';
 import * as _ from 'lodash';
 import { firstValueFrom } from 'rxjs';
 import { InputTextModule } from 'primeng/inputtext';
@@ -93,6 +93,7 @@ export class ColumnDialogComponent {
     public limitSelectionFields: number;
     public cumulativeSum: boolean;
     public dateNavEnabled: boolean = false;
+    readonly showDateNavigation = SHOW_DATE_NAVIGATION;
     public cumulativeSumTooltip: string = $localize`:@@cumulativeSumTooltip:Si activas ésta función se calculará la suma acumulativa 
                                             para los campos numéricos que eligas. Sólo se puede activar si la fecha está agregada por mes, semana o dia.`
     public title: string;
