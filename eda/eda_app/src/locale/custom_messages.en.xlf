@@ -1319,6 +1319,74 @@
       <source>Separar los meses</source>
       <target>Separate months</target>
     </trans-unit>
+    <trans-unit id="tagCloudNeedColumns" datatype="html">
+      <source>La nube necesita una columna de texto y un valor numérico</source>
+      <target>The cloud needs a text column and a numeric value</target>
+    </trans-unit>
+    <trans-unit id="tagCloudNoValidTags" datatype="html">
+      <source>No hay etiquetas válidas para la nube</source>
+      <target>No valid tags for the cloud</target>
+    </trans-unit>
+    <trans-unit id="tagCloudDialogTitle" datatype="html">
+      <source>Propiedades de la nube de etiquetas</source>
+      <target>Tag cloud properties</target>
+    </trans-unit>
+    <trans-unit id="tagCloudTextSection" datatype="html">
+      <source>Texto</source>
+      <target>Text</target>
+    </trans-unit>
+    <trans-unit id="tagCloudLayoutSection" datatype="html">
+      <source>Disposición</source>
+      <target>Layout</target>
+    </trans-unit>
+    <trans-unit id="tagCloudMinFontSize" datatype="html">
+      <source>Tamaño mínimo</source>
+      <target>Minimum size</target>
+    </trans-unit>
+    <trans-unit id="tagCloudMaxFontSize" datatype="html">
+      <source>Tamaño máximo</source>
+      <target>Maximum size</target>
+    </trans-unit>
+    <trans-unit id="tagCloudShowValue" datatype="html">
+      <source>Mostrar el valor</source>
+      <target>Show value</target>
+    </trans-unit>
+    <trans-unit id="tagCloudRotation" datatype="html">
+      <source>Rotación</source>
+      <target>Rotation</target>
+    </trans-unit>
+    <trans-unit id="tagCloudRotationNone" datatype="html">
+      <source>Sin rotación</source>
+      <target>No rotation</target>
+    </trans-unit>
+    <trans-unit id="tagCloudRotationRandom" datatype="html">
+      <source>Aleatoria</source>
+      <target>Random</target>
+    </trans-unit>
+    <trans-unit id="tagCloudRotationVertical" datatype="html">
+      <source>Vertical</source>
+      <target>Vertical</target>
+    </trans-unit>
+    <trans-unit id="tagCloudOrdering" datatype="html">
+      <source>Ordenación</source>
+      <target>Ordering</target>
+    </trans-unit>
+    <trans-unit id="tagCloudOrderingWeight" datatype="html">
+      <source>Por peso</source>
+      <target>By weight</target>
+    </trans-unit>
+    <trans-unit id="tagCloudOrderingName" datatype="html">
+      <source>Alfabético</source>
+      <target>Alphabetical</target>
+    </trans-unit>
+    <trans-unit id="tagCloudFontFamily" datatype="html">
+      <source>Tipo de fuente</source>
+      <target>Font type</target>
+    </trans-unit>
+    <trans-unit id="tagCloudPanelFont" datatype="html">
+      <source>Fuente del panel</source>
+      <target>Panel font</target>
+    </trans-unit>
 </body>
   </file>
 </xliff>
