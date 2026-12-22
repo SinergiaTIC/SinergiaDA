@@ -326,15 +326,20 @@ export class DashboardPage implements OnInit {
     private initializeGridsterOptions(): void {
     this.gridsterOptions = {
       gridType: GridType.VerticalFixed, // General Gridster configuration: enables vertical scrolling and generated items have fixed size.
-      compactType: CompactType.None, // Controls the compaction setting in gridster
+      compactType: CompactType.None, // Vertical compaction is enabled only when a drag ends (see draggable.start/stop)
       displayGrid: DisplayGrid.OnDragAndResize, // Configures the gridster grid display
       pushItems: true, // Makes elements automatically rearrange
+      pushDirections: { north: false, east: true, south: true, west: true }, // While dragging, colliding panels are pushed down, never up
       avoidOverlapped: true, // Ensures there are no overlaps
       swap: true,
       draggable: {
         enabled: true,
         ignoreContent: true,
-        dragHandleClass: 'drag-handler' // Class that makes elements draggable
+        dragHandleClass: 'drag-handler', // Class that makes elements draggable
+        start: () => this.setVerticalCompaction(false),
+        // gridster finishes the drop in its own timeouts (movingItem is still set right after stop):
+        // compaction must wait for them, otherwise it reverts the move
+        stop: () => { setTimeout(() => this.setVerticalCompaction(true), 300); }
       },
       resizable: {
         enabled: true,
@@ -357,6 +362,13 @@ export class DashboardPage implements OnInit {
       this.updateSquareCells();
       window.addEventListener('resize', () => this.updateSquareCells());
 
+    }
+
+    private setVerticalCompaction(enabled: boolean): void {
+      // Locked panels (dragEnabled === false) must never be moved by compaction either
+      if (enabled) this.panels?.forEach((panel: any) => panel.compactEnabled = panel.dragEnabled !== false);
+      this.gridsterOptions.compactType = enabled ? CompactType.CompactUp : CompactType.None;
+      this.gridsterOptions.api?.optionsChanged();
     }
 
     private  updateSquareCells() {
