@@ -365,6 +365,8 @@ export class DashboardPage implements OnInit {
     }
 
     private setVerticalCompaction(enabled: boolean): void {
+      // Locked panels (dragEnabled === false) must never be moved by compaction either
+      if (enabled) this.panels?.forEach((panel: any) => panel.compactEnabled = panel.dragEnabled !== false);
       this.gridsterOptions.compactType = enabled ? CompactType.CompactUp : CompactType.None;
       this.gridsterOptions.api?.optionsChanged();
     }
