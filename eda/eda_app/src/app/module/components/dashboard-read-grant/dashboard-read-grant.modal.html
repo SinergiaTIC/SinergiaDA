@@ -29,12 +29,12 @@
 
         <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">
             <h5 i18n="@@readGrantAllTables" class="text-lg font-semibold text-gray-800">Tablas completas (todas sus columnas)</h5>
-            <button type="button" i18n="@@readGrantUseReportTables" (click)="selectReportTables()"
-                class="text-sm text-primary underline">Usar las tablas de este informe</button>
             <p-multiSelect [(ngModel)]="selectedTables" [options]="tables" optionLabel="label" optionValue="value"
                 [filter]="true" i18n-defaultLabel="@@readGrantSelectTables" defaultLabel="Selecciona tablas"
                 class="flex w-[auto] border border-gray-300 rounded-lg" [maxSelectedLabels]="2">
             </p-multiSelect>
+            <button type="button" i18n="@@readGrantUseReportTables" (click)="selectReportTables()"
+                class="text-sm text-primary underline">Usar las tablas de este informe</button>
         </div>
 
         <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">

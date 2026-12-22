@@ -763,12 +763,6 @@ styleClass: "text-gray-500 italic",
           visible: this.can('edit'),
           command: () => { const s = sidebar(); if (s) s.isMailConfigDialogVisible = true; hide(); }
         },
-        {
-          label: $localize`:@@dashboardSidebarReadGrant:Permisos de lectura adicionales`,
-          icon: "pi pi-key",
-          visible: ENABLE_REPORT_READ_GRANT && this.isAdmin() && this.can('edit'),
-          command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
-        },
         // "Acción personalizada" hidden by design decision in SinergiaDA.
         // Restore by uncommenting this block (and the SHOW_CUSTOM_ACTION import above).
         // ...(SHOW_CUSTOM_ACTION ? [{
@@ -808,6 +802,12 @@ styleClass: "text-gray-500 italic",
           tooltip: this.tooltipPrivacy,
           visible: this.can('edit'),
           command: () => { const s = sidebar(); if (s) s.isVisibleModalVisible = true; hide(); }
+        },
+        {
+          label: $localize`:@@dashboardSidebarReadGrant:Permisos de lectura adicionales`,
+          icon: "pi pi-key",
+          visible: ENABLE_REPORT_READ_GRANT && this.isAdmin() && this.can('edit'),
+          command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
         },
         {
           label: $localize`:@@addTag:Añadir etiqueta`,
