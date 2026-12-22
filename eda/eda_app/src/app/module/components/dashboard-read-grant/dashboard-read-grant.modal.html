@@ -1,0 +1,51 @@
+<eda-dialog2 [display]="true" i18n-header="@@readGrantHeader"
+  header="Permisos de lectura adicionales" width="60vw" height="75vh"
+  [disableApply]="disableApply()"
+  (apply)="onApply()"
+  (close)="onClose()"
+  >
+
+<div content class="p-8 bg-gray-50 h-[65vh] overflow-auto">
+    <p i18n="@@readGrantInfo" class="mb-6 text-sm text-gray-600">
+        Los usuarios o grupos seleccionados podrán leer los datos indicados en este informe, aunque no tengan acceso a esas tablas. Solo lectura. El resto de restricciones se mantiene.
+    </p>
+    <div class="grid grid-cols-2 gap-8">
+
+        <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">
+            <h5 i18n="@@readGrantUsers" class="text-lg font-semibold text-gray-800">Usuarios</h5>
+            <p-multiSelect [(ngModel)]="selectedUsers" [options]="users" optionLabel="label" optionValue="value"
+                i18n-defaultLabel="@@readGrantSelectUsers" defaultLabel="Selecciona usuarios"
+                class="flex w-[auto] border border-gray-300 rounded-lg" [maxSelectedLabels]="2">
+            </p-multiSelect>
+        </div>
+
+        <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">
+            <h5 i18n="@@readGrantGroups" class="text-lg font-semibold text-gray-800">Grupos</h5>
+            <p-multiSelect [(ngModel)]="selectedGroups" [options]="groups" optionLabel="label" optionValue="value"
+                i18n-defaultLabel="@@readGrantSelectGroups" defaultLabel="Selecciona grupos"
+                class="flex w-[auto] border border-gray-300 rounded-lg" [maxSelectedLabels]="2">
+            </p-multiSelect>
+        </div>
+
+        <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">
+            <h5 i18n="@@readGrantAllTables" class="text-lg font-semibold text-gray-800">Tablas completas (todas sus columnas)</h5>
+            <button type="button" i18n="@@readGrantUseReportTables" (click)="selectReportTables()"
+                class="text-sm text-primary underline">Usar las tablas de este informe</button>
+            <p-multiSelect [(ngModel)]="selectedTables" [options]="tables" optionLabel="label" optionValue="value"
+                [filter]="true" i18n-defaultLabel="@@readGrantSelectTables" defaultLabel="Selecciona tablas"
+                class="flex w-[auto] border border-gray-300 rounded-lg" [maxSelectedLabels]="2">
+            </p-multiSelect>
+        </div>
+
+        <div class="bg-white shadow-lg rounded-2xl p-6 space-y-4">
+            <h5 i18n="@@readGrantColumns" class="text-lg font-semibold text-gray-800">Columnas concretas</h5>
+            <p-multiSelect [(ngModel)]="selectedColumns" [options]="columns" optionLabel="label" optionValue="value"
+                [filter]="true" i18n-defaultLabel="@@readGrantSelectColumns" defaultLabel="Selecciona columnas"
+                class="flex w-[auto] border border-gray-300 rounded-lg" [maxSelectedLabels]="1">
+            </p-multiSelect>
+        </div>
+
+    </div>
+</div>
+
+</eda-dialog2>

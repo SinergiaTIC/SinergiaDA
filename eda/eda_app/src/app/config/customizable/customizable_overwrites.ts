@@ -9,6 +9,7 @@ export const ALLOWED_QUERY_MODES: string[] = ['TREE', 'SQL']; // ALLOWED_QUERY_M
 export const SHOW_WHAT_IF: boolean = false; // SDA: sin escenarios "What If"
 export const ALLOWED_JOIN_TYPES: string[] = ['left', 'inner'];
 export const SHOW_CUSTOM_ACTION: boolean = false;
+export const ENABLE_REPORT_READ_GRANT: boolean = true;
 export const SHOW_ZOOM_IN_SIDEBAR: boolean = false;
 export const KPI_CONFIG = { // KPI sizing/layout feature flags, grouped since there are many related settings.
     USE_EDALITICS_SIZE_LOGIC: false, // moves where the value's +/- control lives — true → Edalitics false -> forks

@@ -23,6 +23,7 @@ interface IDashboardConfig {
     external?: any; // external tags  to filter the dashboard
     urls:any; // urls to call from the dashboard.  url actions
     active?: boolean; // false hides the dashboard from non-admin users; undefined/true means active
+    sdaReadGrant?: { users?: string[]; groups?: string[]; tables?: { table: string; columns: string[] }[] }; // read-only grant for listed users/groups; only admins can set it
 }
 
 const DashboardSchema = new mongoose.Schema({

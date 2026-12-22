@@ -1,0 +1,8 @@
+:host ::ng-deep .p-multiselect:not(.p-disabled):hover {
+  border-color: var(--corporate-primary);
+}
+
+:host ::ng-deep .p-multiselect:not(.p-disabled).p-focus {
+  border-color: var(--corporate-primary);
+  box-shadow: 0 0 0 2px rgba(var(--corporate-primary-rgb), 0.15);
+}

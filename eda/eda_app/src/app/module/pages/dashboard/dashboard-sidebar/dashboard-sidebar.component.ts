@@ -26,6 +26,7 @@ import { DashboardEditStyleDialog } from "../../../components/dashboard-edit-sty
 import { DashboardCustomActionDialog } from "../../../components/dashboard-custom-action/dashboard-custom-action.dialog";
 import { DashboardTagModal } from "../dashboard-tag/dashboard-tag.modal";
 import { DashboardMailConfigModal } from "../../../components/dashboard-mail-config/dashboard-mail-config.modal";
+import { DashboardReadGrantModal } from "../../../components/dashboard-read-grant/dashboard-read-grant.modal";
 import { ImportPanelDialog } from "../../../components/import-panel/import-panel.dialog";
 import { DependentFilters } from "../../../components/dependent-filters/dependent-filters.component";
 import { DashboardVisibleModal } from "../../../components/dashboard-visible/dashboard-visible.modal";
@@ -41,6 +42,7 @@ const STANDALONE_COMPONENTS = [
     DashboardCustomActionDialog,
     DashboardTagModal,
     DashboardMailConfigModal,
+    DashboardReadGrantModal,
     DashboardVisibleModal,
     ImportPanelDialog,
     DependentFilters,
@@ -119,6 +121,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
   isEditStyleDialogVisible = false;
   isCustomActionDialogVisible = false;
   isMailConfigDialogVisible = false;
+  isReadGrantDialogVisible = false;
   isVisibleModalVisible = false;
   isTagModalVisible = false;
   inputVisible: boolean = false;
@@ -675,6 +678,16 @@ export class DashboardSidebarComponent implements AfterViewInit {
 
   public closeMailConfig() {
     this.isMailConfigDialogVisible = false;
+  }
+
+  public closeReadGrant() {
+    this.isReadGrantDialogVisible = false;
+  }
+
+  public async saveReadGrant(sdaReadGrant: any) {
+    this.isReadGrantDialogVisible = false;
+    this.dashboard.dashboard.config.sdaReadGrant = sdaReadGrant;
+    await this.dashboard.saveDashboard();
   }
 
   public async saveMailConfig(sendViaMailConfig: any) {

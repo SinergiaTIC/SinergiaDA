@@ -9,6 +9,7 @@ import { TooltipModule } from "primeng/tooltip";
 import { EdaPanel, EdaPanelType, EdaTitlePanel, EdaTabsPanel } from "@eda/models/model.index";
 import { FileUtiles, StyleProviderService, DashboardService, AlertService } from "@eda/services/service.index";
 import { DashboardSidebarService } from "@eda/services/shared/dashboard-sidebar.service";
+import { ENABLE_REPORT_READ_GRANT } from "@eda/configs/customizable/customizable_merged";
 import { IconService } from "@eda/services/utils/icons.service";
 // "Acción personalizada" hidden by design decision in SinergiaDA (see buildMoreMenu).
 // Restore together with its menu entry below.
@@ -761,6 +762,12 @@ styleClass: "text-gray-500 italic",
           icon: "pi pi-envelope",
           visible: this.can('edit'),
           command: () => { const s = sidebar(); if (s) s.isMailConfigDialogVisible = true; hide(); }
+        },
+        {
+          label: $localize`:@@dashboardSidebarReadGrant:Permisos de lectura adicionales`,
+          icon: "pi pi-key",
+          visible: ENABLE_REPORT_READ_GRANT && this.isAdmin() && this.can('edit'),
+          command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
         },
         // "Acción personalizada" hidden by design decision in SinergiaDA.
         // Restore by uncommenting this block (and the SHOW_CUSTOM_ACTION import above).

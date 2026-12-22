@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express'
 import { HttpException } from '../global/model/index'
 import ManagerConnectionService from '../../services/connection/manager-connection.service'
 import Dashboard, { IDashboard } from './model/dashboard.model'
+import { ReportGrantService } from './report-grant.service'
 import DataSource from '../datasource/model/datasource.model'
 import User from '../admin/users/model/user.model'
 import Group from '../admin/groups/model/group.model'
@@ -574,13 +575,15 @@ export class DashboardController {
 
         await DashboardController.initDashboardPanels(dashboard);
 
+        const grant = await ReportGrantService.resolve(req.params.id, req.user);
+
         const visibilityCheck = !['open', 'common'].includes(dashboard.config.visible);
         const roleCheck =
           !userRoles.includes('EDA_ADMIN') &&
           userGroupDashboards.length === 0 &&
           dashboard.user.toString() !== user;
 
-        if (visibilityCheck && roleCheck) {
+        if (visibilityCheck && roleCheck && !grant) {
           return next(new HttpException(500, "You don't have permission"));
         }
 
@@ -599,8 +602,8 @@ export class DashboardController {
 
         // Filtrar tablas y columnas prohibidas
         // Informe público: el usuario anónimo no tiene tablas ni columnas prohibidas
-        const uniquesForbiddenTables = isAnonymous ? [] : DashboardController.getForbiddenTables(toJson, userGroups, req.user._id);
-        const uniquesForbiddenColumns = isAnonymous ? [] : DashboardController.getForbiddenColumns(toJson, userGroups, req.user._id);
+        const uniquesForbiddenTables = isAnonymous ? [] : ReportGrantService.releaseTables(DashboardController.getForbiddenTables(toJson, userGroups, req.user._id), grant);
+        const uniquesForbiddenColumns = isAnonymous ? [] : ReportGrantService.withGrantedColumns(DashboardController.getForbiddenColumns(toJson, userGroups, req.user._id), toJson, grant);
 
         const includesAdmin = req.user.role.includes("135792467811111111111110");
 
@@ -729,6 +732,7 @@ export class DashboardController {
         return next(new HttpException(403, 'Only an administrator can create public dashboards'));
       }
 
+      ReportGrantService.keepGrantForNonAdmin(body.config, undefined, req.user);
       body.config.author = req.user.name;
       body.config.createdAt = new Date().toISOString();
       body.config.modifiedAt = new Date().toISOString();
@@ -779,6 +783,7 @@ export class DashboardController {
         const previousTitle = dashboard.config?.title || '-'
         const previousVisibility = dashboard.config?.visible || '-'
 
+        ReportGrantService.keepGrantForNonAdmin(body.config, dashboard.config, req.user);
         dashboard.config = body.config
         dashboard.group = body.group
         /**avoid dashboards without name */
@@ -844,6 +849,10 @@ export class DashboardController {
       const { id } = req.params;
       const { data } = req.body;
       const { key, newValue } = data;
+
+      if (typeof key === 'string' && ReportGrantService.isGrantChangeBlocked(key, req.user)) {
+        return next(new HttpException(403, 'Only an administrator can change the report read grant'));
+      }
 
       const previousDashboard = await Dashboard.findById(id).exec();
       const previousTitle = previousDashboard?.config?.title || '-';
@@ -1431,9 +1440,13 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       if (req.body.dashboard?.connectionProperties !== undefined) connectionProps = req.body.dashboard.connectionProperties;
       const connection = await ManagerConnectionService.getConnection(req.body.model_id, connectionProps);
       const dataModel = await connection.getDataSource(req.body.model_id, req.qs.properties)
+      const grant = await ReportGrantService.resolve(req.body.dashboard?.dashboard_id, req.user);
+      if (ReportGrantService.hasDeniedReference(req.body.query, grant)) {
+        return res.status(200).json([['noDataAllowed'], [[]]]);
+      }
       /**--------------------------------------------------------------------------------------------------------- */
       /**Security check */
-      const allowed = DashboardController.securityCheck(dataModel, req.user)
+      const allowed = grant ? true : DashboardController.securityCheck(dataModel, req.user)
       if (!allowed) {
         return next(
           new HttpException(
@@ -1457,6 +1470,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         req.user._id
       )
 
+      uniquesForbiddenTables = ReportGrantService.releaseTables(uniquesForbiddenTables, grant);
       //console.log('uniquesForbiddenTables', uniquesForbiddenTables);
       //console.log('req.body.query', req.body.query);
 
@@ -2530,7 +2544,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
           title: newName, // Append 'copy' to the title
           createdAt: new Date().toISOString(),
           modifiedAt: new Date().toISOString(),
-          author: req.user.name
+          author: req.user.name,
+          ...ReportGrantService.cloneGrantFields(req.user)
         },
         user: req.user._id, // Set the current user as the owner of the cloned dashboard
         group: originalDashboard.group // Maintain the same group permissions

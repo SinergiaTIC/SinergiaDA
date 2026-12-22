@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { lastValueFrom, Subscription } from 'rxjs';
 import { DateUtils } from '@eda/services/utils/date-utils.service';
 import { resolveQueryMode, isEdaQueryMode } from '@eda/shared/utils/query-mode.util';
-import { ALLOWED_QUERY_MODES } from '@eda/configs/customizable/customizable_merged';
+import { ALLOWED_QUERY_MODES, ENABLE_REPORT_READ_GRANT } from '@eda/configs/customizable/customizable_merged';
 import * as _ from 'lodash';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
@@ -1319,6 +1319,7 @@ export class DashboardPage implements OnInit {
         urls: this.dashboard.config.urls,
         author: this.dashboard.config?.author,
         orderDependentFilters: this.globalFilter?.orderDependentFilters,
+        ...(ENABLE_REPORT_READ_GRANT ? { sdaReadGrant: this.dashboard.config.sdaReadGrant } : {}),
       },
       group: this.dashboard.group ? _.map(this.dashboard.group) : undefined,
     };
