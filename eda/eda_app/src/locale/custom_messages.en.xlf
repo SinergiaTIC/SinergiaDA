@@ -1171,6 +1171,154 @@
       <source>Permitir que solo el propietario edite el informe</source>
       <target>Allow only the owner to edit the report</target>
     </trans-unit>
+    <trans-unit id="calendarNeedColumns" datatype="html">
+      <source>El calendario necesita una columna de fecha y un valor numérico</source>
+      <target>The calendar needs a date column and a numeric value</target>
+    </trans-unit>
+    <trans-unit id="calendarNeedDayDate" datatype="html">
+      <source>El calendario necesita la fecha agregada por día</source>
+      <target>The calendar needs the date aggregated by day</target>
+    </trans-unit>
+    <trans-unit id="calendarNoValidDates" datatype="html">
+      <source>No hay fechas válidas para el calendario</source>
+      <target>No valid dates for the calendar</target>
+    </trans-unit>
+    <trans-unit id="calendarDialogTitle" datatype="html">
+      <source>Propiedades del calendario</source>
+      <target>Calendar properties</target>
+    </trans-unit>
+    <trans-unit id="calendarScheme" datatype="html">
+      <source>Esquema de color</source>
+      <target>Color scheme</target>
+    </trans-unit>
+    <trans-unit id="calendarSchemeReport" datatype="html">
+      <source>Paleta del informe</source>
+      <target>Report palette</target>
+    </trans-unit>
+    <trans-unit id="calendarCellSize" datatype="html">
+      <source>Tamaño de celda (vacío = auto)</source>
+      <target>Cell size (empty = auto)</target>
+    </trans-unit>
+    <trans-unit id="calendarGap" datatype="html">
+      <source>Hueco entre celdas</source>
+      <target>Gap between cells</target>
+    </trans-unit>
+    <trans-unit id="calendarWeekStart" datatype="html">
+      <source>Inicio de semana</source>
+      <target>Week starts on</target>
+    </trans-unit>
+    <trans-unit id="calendarMonday" datatype="html">
+      <source>Lunes</source>
+      <target>Monday</target>
+    </trans-unit>
+    <trans-unit id="calendarSunday" datatype="html">
+      <source>Domingo</source>
+      <target>Sunday</target>
+    </trans-unit>
+    <trans-unit id="calendarShowWeekday" datatype="html">
+      <source>Etiqueta de día de la semana</source>
+      <target>Weekday label</target>
+    </trans-unit>
+    <trans-unit id="calendarShowMonth" datatype="html">
+      <source>Etiqueta de mes</source>
+      <target>Month label</target>
+    </trans-unit>
+    <trans-unit id="calendarShowDayNumber" datatype="html">
+      <source>Número de día en la celda</source>
+      <target>Day number in the cell</target>
+    </trans-unit>
+    <trans-unit id="calendarRounding" datatype="html">
+      <source>Redondeo de celda</source>
+      <target>Cell rounding</target>
+    </trans-unit>
+    <trans-unit id="calendarCircle" datatype="html">
+      <source>Celdas circulares</source>
+      <target>Circle cells</target>
+    </trans-unit>
+    <trans-unit id="calendarYearLayout" datatype="html">
+      <source>Disposición de los años</source>
+      <target>Year layout</target>
+    </trans-unit>
+    <trans-unit id="calendarYearRows" datatype="html">
+      <source>Un año por línea</source>
+      <target>One year per line</target>
+    </trans-unit>
+    <trans-unit id="calendarYearColumns" datatype="html">
+      <source>Años en columnas</source>
+      <target>Years in columns</target>
+    </trans-unit>
+    <trans-unit id="calendarColorsSection" datatype="html">
+      <source>Colores</source>
+      <target>Colors</target>
+    </trans-unit>
+    <trans-unit id="calendarPalette" datatype="html">
+      <source>Paleta</source>
+      <target>Palette</target>
+    </trans-unit>
+    <trans-unit id="calendarCustomPalette" datatype="html">
+      <source>Personalizada</source>
+      <target>Custom</target>
+    </trans-unit>
+    <trans-unit id="calendarMinColor" datatype="html">
+      <source>Color del valor mínimo</source>
+      <target>Minimum value color</target>
+    </trans-unit>
+    <trans-unit id="calendarMaxColor" datatype="html">
+      <source>Color del valor máximo</source>
+      <target>Maximum value color</target>
+    </trans-unit>
+    <trans-unit id="calendarEmptyColor" datatype="html">
+      <source>Color de los días sin datos</source>
+      <target>Days without data color</target>
+    </trans-unit>
+    <trans-unit id="calendarLayoutSection" datatype="html">
+      <source>Diseño</source>
+      <target>Layout</target>
+    </trans-unit>
+    <trans-unit id="calendarLabelsSection" datatype="html">
+      <source>Etiquetas</source>
+      <target>Labels</target>
+    </trans-unit>
+    <trans-unit id="calendarScaleSection" datatype="html">
+      <source>Escala y leyenda</source>
+      <target>Scale and legend</target>
+    </trans-unit>
+    <trans-unit id="calendarShowLegend" datatype="html">
+      <source>Mostrar leyenda</source>
+      <target>Show legend</target>
+    </trans-unit>
+    <trans-unit id="calendarLogScale" datatype="html">
+      <source>Escala logarítmica</source>
+      <target>Logarithmic scale</target>
+    </trans-unit>
+    <trans-unit id="calendarDecimals" datatype="html">
+      <source>Decimales del valor</source>
+      <target>Value decimals</target>
+    </trans-unit>
+    <trans-unit id="calendarYearLabelSize" datatype="html">
+      <source>Tamaño de las etiquetas de año</source>
+      <target>Year label size</target>
+    </trans-unit>
+    <trans-unit id="calendarMonthLabelSize" datatype="html">
+      <source>Tamaño de las etiquetas de mes</source>
+      <target>Month label size</target>
+    </trans-unit>
+    <trans-unit id="calendarWeekdayLabelSize" datatype="html">
+      <source>Tamaño de las etiquetas de día de la semana</source>
+      <target>Weekday label size</target>
+    </trans-unit>
+    <trans-unit id="calendarBackgroundColor" datatype="html">
+      <source>Color de fondo</source>
+      <target>Background color</target>
+    </trans-unit>
+    <trans-unit id="calendarLabelColor" datatype="html">
+      <source>Color de las etiquetas</source>
+      <target>Label color</target>
+    </trans-unit>
+    <trans-unit id="calendarMonthGap" datatype="html">
+      <source>Separar los meses</source>
+      <target>Separate months</target>
+    </trans-unit>
 </body>
   </file>
 </xliff>
