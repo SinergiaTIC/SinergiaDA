@@ -1,0 +1,259 @@
+<eda-dialog2 [header]="title" width="80vw" height="90vh" [overflow]="'hidden'" (apply)="apply()" (close)="close()">
+  <div content class="flex flex-col md:flex-row flex-1 overflow-hidden h-full">
+
+    <!-- Preview -->
+    <div class="flex-1 flex items-center h-[77vh] justify-center border-b md:border-b-0 md:border-r bg-slate-100 min-h-0 min-w-0 overflow-hidden" style="padding: 1.5rem;">
+      <div data-eda-panel-root class="relative border border-slate-300 shadow-md overflow-hidden flex flex-col" style="width: 100%; height: 100%;">
+        <div class="flex-1 min-h-0 relative">
+          <dynamic-pivot-viz [inject]="previewInject" class="absolute inset-0 h-full w-full"></dynamic-pivot-viz>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="flex-1 flex flex-col h-[77vh] overflow-auto">
+      <div class="flex-1 overflow-y-auto px-6 pt-4 pb-6">
+        <div class="kpi-options-shell">
+          <div class="kpi-options-shell__header">
+            <h5 class="kpi-options-title" i18n="@@dynamicPivotDialogTitle">Propiedades de la tabla dinámica</h5>
+          </div>
+          <div class="kpi-config-panel">
+
+            <!-- Colores -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.colors">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('colors')"
+                (keydown.enter)="toggleSection('colors')"
+                (keydown.space)="toggleSection('colors')">
+                <h6 class="custom-border-b1" i18n="@@dynamicPivotColorsSection">Colores</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.colors ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                  <button type="button" class="kpi-section-reset"
+                    (click)="$event.stopPropagation(); resetColorsSection()" i18n="@@resetSectionButton">Restaurar</button>
+                </div>
+              </div>
+              @if (expanded.colors) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@dynamicPivotGridBackground">Fondo de la cuadrícula</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.backgroundColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.backgroundColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotHeaderColor">Cabecera</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.headerColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.headerColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotSubtotalColor">Subtotales</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.subtotalColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.subtotalColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotTotalColor">Total</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.totalColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.totalColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotBorderColor">Color de bordes</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.borderColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.borderColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotFontColor">Color de fuente</span>
+                    <span class="chart-color-controls">
+                      <input type="text" pInputText [(ngModel)]="form.fontColor" (ngModelChange)="syncPreview()" class="chart-color-input" />
+                      <span class="chart-color-picker">
+                        <p-colorPicker [(ngModel)]="form.fontColor" (onChange)="syncPreview()" format="hex" appendTo="body"></p-colorPicker>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Texto -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.text">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('text')"
+                (keydown.enter)="toggleSection('text')"
+                (keydown.space)="toggleSection('text')">
+                <h6 class="custom-border-b1" i18n="@@dynamicPivotTextSection">Texto</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.text ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.text) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@dynamicPivotFontFamily">Tipo de fuente</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.fontFamily" (ngModelChange)="form.fontFamily = $event; syncPreview()"
+                        [options]="fontOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotFontSize">Tamaño de fuente</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="8" max="32" [(ngModel)]="form.fontSize" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotValueFormat">Formato de valores</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.valueFormat" (ngModelChange)="form.valueFormat = $event; syncPreview()"
+                        [options]="valueFormatOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@calendarDecimals">Decimales del valor</span>
+                    <span class="chart-color-controls">
+                      <input type="number" min="0" max="4" [(ngModel)]="form.decimals" (ngModelChange)="syncPreview()" class="chart-color-input" style="width: 100%;" />
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Ordenación -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.sorting">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('sorting')"
+                (keydown.enter)="toggleSection('sorting')"
+                (keydown.space)="toggleSection('sorting')">
+                <h6 class="custom-border-b1" i18n="@@dynamicPivotSortSection">Ordenación</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.sorting ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.sorting) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@dynamicPivotRows">Filas</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.rowSort" (ngModelChange)="form.rowSort = $event; syncPreview()"
+                        [options]="sortOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotCols">Columnas</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.colSort" (ngModelChange)="form.colSort = $event; syncPreview()"
+                        [options]="sortOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Opciones -->
+            <div class="kpi-config-section" [class.is-expanded]="expanded.options">
+              <div class="kpi-section-head" role="button" tabindex="0"
+                (click)="toggleSection('options')"
+                (keydown.enter)="toggleSection('options')"
+                (keydown.space)="toggleSection('options')">
+                <h6 class="custom-border-b1" i18n="@@dynamicPivotOptionsSection">Opciones</h6>
+                <div class="kpi-section-actions">
+                  <i class="pi" [ngClass]="expanded.options ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              @if (expanded.options) {
+                <div class="chart-color-selection">
+                  <div class="chart-color-row">
+                    <span class="chart-color-label" i18n="@@dynamicPivotShowHeaders">Mostrar cabeceras</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showHeaders" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotShowRowTotals">Mostrar totales por fila</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showRowTotals" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotShowGrandTotal">Mostrar total general</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showGrandTotal" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotFreezePanes">Congelar cabeceras</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.freezePanes" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotShowBorders">Mostrar bordes</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.showBorders" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotZebra">Filas alternas</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.zebra" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotHideEmpty">Ocultar filas vacías</span>
+                    <span class="chart-color-controls">
+                      <p-inputSwitch [(ngModel)]="form.hideEmpty" (ngModelChange)="syncPreview()"></p-inputSwitch>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotAlignValues">Alineación de valores</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.alignValues" (ngModelChange)="form.alignValues = $event; syncPreview()"
+                        [options]="alignOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                  <div class="chart-color-row chart-color-row--spaced">
+                    <span class="chart-color-label" i18n="@@dynamicPivotDensity">Densidad</span>
+                    <span class="chart-color-controls">
+                      <p-dropdown [ngModel]="form.density" (ngModelChange)="form.density = $event; syncPreview()"
+                        [options]="densityOptions" optionLabel="label" optionValue="value" appendTo="body"
+                        class="palette-dropdown" [style]="{width: '100%'}">
+                      </p-dropdown>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</eda-dialog2>

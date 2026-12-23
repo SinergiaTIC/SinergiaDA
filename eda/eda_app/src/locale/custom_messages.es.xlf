@@ -1387,6 +1387,234 @@
       <source>Fuente del panel</source>
       <target>Fuente del panel</target>
     </trans-unit>
+    <trans-unit id="dynamicPivotNeedFields" datatype="html">
+      <source>La tabla dinámica necesita al menos una dimensión y un valor</source>
+      <target>La tabla dinámica necesita al menos una dimensión y un valor</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotUnsupportedAgg" datatype="html">
+      <source>La tabla dinámica requiere métricas agregadas por suma, conteo, mínimo o máximo</source>
+      <target>La tabla dinámica requiere métricas agregadas por suma, conteo, mínimo o máximo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotAvailable" datatype="html">
+      <source>Campos disponibles</source>
+      <target>Campos disponibles</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotRows" datatype="html">
+      <source>Filas</source>
+      <target>Filas</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotCols" datatype="html">
+      <source>Columnas</source>
+      <target>Columnas</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotValues" datatype="html">
+      <source>Valores</source>
+      <target>Valores</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotTotal" datatype="html">
+      <source>Total</source>
+      <target>Total</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpSum" datatype="html">
+      <source>Suma</source>
+      <target>Suma</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpCount" datatype="html">
+      <source>Conteo</source>
+      <target>Conteo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpMin" datatype="html">
+      <source>Mínimo</source>
+      <target>Mínimo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpMax" datatype="html">
+      <source>Máximo</source>
+      <target>Máximo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotExpandAll" datatype="html">
+      <source>Expandir todo</source>
+      <target>Expandir todo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotCollapseAll" datatype="html">
+      <source>Contraer todo</source>
+      <target>Contraer todo</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpGroupConcat" datatype="html">
+      <source>Concatenar</source>
+      <target>Concatenar</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOrderAsc" datatype="html">
+      <source>Ascendente</source>
+      <target>Ascendente</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOrderDesc" datatype="html">
+      <source>Descendente</source>
+      <target>Descendente</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOrderNone" datatype="html">
+      <source>Aparición</source>
+      <target>Aparición</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotConcatNewLine" datatype="html">
+      <source>Un elemento por línea</source>
+      <target>Un elemento por línea</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOperation" datatype="html">
+      <source>Operación</source>
+      <target>Operación</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOrdering" datatype="html">
+      <source>Ordenación</source>
+      <target>Ordenación</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSeparator" datatype="html">
+      <source>Separador</source>
+      <target>Separador</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpAvg" datatype="html">
+      <source>Promedio</source>
+      <target>Promedio</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOpCountDistinct" datatype="html">
+      <source>Conteo distinto</source>
+      <target>Conteo distinto</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotDialogTitle" datatype="html">
+      <source>Propiedades de la tabla dinámica</source>
+      <target>Propiedades de la tabla dinámica</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotColorsSection" datatype="html">
+      <source>Colores</source>
+      <target>Colores</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotGridBackground" datatype="html">
+      <source>Fondo de la cuadrícula</source>
+      <target>Fondo de la cuadrícula</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotHeaderColor" datatype="html">
+      <source>Cabecera</source>
+      <target>Cabecera</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSubtotalColor" datatype="html">
+      <source>Subtotales</source>
+      <target>Subtotales</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotTotalColor" datatype="html">
+      <source>Total</source>
+      <target>Total</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotTextSection" datatype="html">
+      <source>Texto</source>
+      <target>Texto</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFontFamily" datatype="html">
+      <source>Tipo de fuente</source>
+      <target>Tipo de fuente</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotPanelFont" datatype="html">
+      <source>Fuente del panel</source>
+      <target>Fuente del panel</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFontSize" datatype="html">
+      <source>Tamaño de fuente</source>
+      <target>Tamaño de fuente</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotOptionsSection" datatype="html">
+      <source>Opciones</source>
+      <target>Opciones</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotShowHeaders" datatype="html">
+      <source>Mostrar cabeceras</source>
+      <target>Mostrar cabeceras</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotShowRowTotals" datatype="html">
+      <source>Mostrar totales por fila</source>
+      <target>Mostrar totales por fila</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotShowGrandTotal" datatype="html">
+      <source>Mostrar total general</source>
+      <target>Mostrar total general</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotValueFormat" datatype="html">
+      <source>Formato de valores</source>
+      <target>Formato de valores</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFormatNumber" datatype="html">
+      <source>Número</source>
+      <target>Número</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFormatPercent" datatype="html">
+      <source>Porcentaje del total</source>
+      <target>Porcentaje del total</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSortSection" datatype="html">
+      <source>Ordenación</source>
+      <target>Ordenación</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSortNone" datatype="html">
+      <source>Ninguna</source>
+      <target>Ninguna</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSortTotalDesc" datatype="html">
+      <source>Por total (mayor primero)</source>
+      <target>Por total (mayor primero)</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotSortTotalAsc" datatype="html">
+      <source>Por total (menor primero)</source>
+      <target>Por total (menor primero)</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFreezePanes" datatype="html">
+      <source>Congelar cabeceras</source>
+      <target>Congelar cabeceras</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotShowBorders" datatype="html">
+      <source>Mostrar bordes</source>
+      <target>Mostrar bordes</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotBorderColor" datatype="html">
+      <source>Color de bordes</source>
+      <target>Color de bordes</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotAlignValues" datatype="html">
+      <source>Alineación de valores</source>
+      <target>Alineación de valores</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotAlignRight" datatype="html">
+      <source>Derecha</source>
+      <target>Derecha</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotAlignCenter" datatype="html">
+      <source>Centro</source>
+      <target>Centro</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotAlignLeft" datatype="html">
+      <source>Izquierda</source>
+      <target>Izquierda</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotZebra" datatype="html">
+      <source>Filas alternas</source>
+      <target>Filas alternas</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotHideEmpty" datatype="html">
+      <source>Ocultar filas vacías</source>
+      <target>Ocultar filas vacías</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotDensity" datatype="html">
+      <source>Densidad</source>
+      <target>Densidad</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotDensityNormal" datatype="html">
+      <source>Normal</source>
+      <target>Normal</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotDensityCompact" datatype="html">
+      <source>Compacta</source>
+      <target>Compacta</target>
+    </trans-unit>
+    <trans-unit id="dynamicPivotFontColor" datatype="html">
+      <source>Color de fuente</source>
+      <target>Color de fuente</target>
+    </trans-unit>
 </body>
   </file>
 </xliff>
