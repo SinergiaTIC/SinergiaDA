@@ -164,6 +164,9 @@ export class DashboardPage implements OnInit {
   // true when the user accesses this report only through a per-report read grant
   // (readGrantReadOnly from the backend): the report is shown read-only.
   public readGrantReadOnly: boolean = false;
+  // Effective backend flag (reportReadGrantEnabled in the getDashboard response): the
+  // read-grant UI is only shown when the feature is enabled in both app and API.
+  public reportReadGrantEnabled: boolean = false;
   public refreshTime: number;
   public clickFiltersEnabled: boolean = true;
   public stopRefresh: boolean = false;
@@ -404,6 +407,7 @@ export class DashboardPage implements OnInit {
     }
     const dashboard = data.dashboard;
     this.readGrantReadOnly = data.readGrantReadOnly === true;
+    this.reportReadGrantEnabled = data.reportReadGrantEnabled === true;
     this.dataSource = data.datasource;
     if (dashboard?.config) {
       this.onlyIcanEdit = dashboard.config.onlyIcanEdit ;
@@ -1325,7 +1329,7 @@ export class DashboardPage implements OnInit {
         urls: this.dashboard.config.urls,
         author: this.dashboard.config?.author,
         orderDependentFilters: this.globalFilter?.orderDependentFilters,
-        ...(ENABLE_REPORT_READ_GRANT ? { sdaReadGrant: this.dashboard.config.sdaReadGrant } : {}),
+        ...(ENABLE_REPORT_READ_GRANT && this.reportReadGrantEnabled ? { sdaReadGrant: this.dashboard.config.sdaReadGrant } : {}),
       },
       group: this.dashboard.group ? _.map(this.dashboard.group) : undefined,
     };

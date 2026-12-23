@@ -806,7 +806,7 @@ styleClass: "text-gray-500 italic",
         {
           label: $localize`:@@dashboardSidebarReadGrant:Permisos de lectura adicionales`,
           icon: "pi pi-key",
-          visible: ENABLE_REPORT_READ_GRANT && this.isAdmin() && this.can('edit'),
+          visible: ENABLE_REPORT_READ_GRANT && this.dashboard?.reportReadGrantEnabled === true && this.isAdmin() && this.can('edit'),
           command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
         },
         {

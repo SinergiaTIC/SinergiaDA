@@ -677,7 +677,11 @@ export class DashboardController {
         // backend rejects any modification (see update/updateSpecific/delete).
         const readGrantReadOnly = await DashboardController.isReadGrantReadOnly(dashboard._id, dashboard.user, req.user);
 
-        return res.status(200).json({ ok: true, dashboard, datasource: ds, readGrantReadOnly });
+        // The frontend only shows the read-grant UI when the feature is enabled in
+        // both the app and the API, so the effective backend flag goes in the response.
+        const reportReadGrantEnabled = ReportGrantService.isEnabled();
+
+        return res.status(200).json({ ok: true, dashboard, datasource: ds, readGrantReadOnly, reportReadGrantEnabled });
 
       } catch (err) {
         console.log(err);
