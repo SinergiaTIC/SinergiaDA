@@ -92,10 +92,10 @@ export const QueryUtils = {
   switchAndRun: async (ebp: EdaBlankPanelComponent, query: Query) => {
     const isSqlMode = ebp.selectedQueryMode === 'SQL';
 
-    // La query almacenada del panel puede traer el dashboard_id del informe donde se
-    // creó el panel (clonado/importado a otro informe). El backend resuelve por ese id
-    // la concesión de lectura y los filtros obligatorios, así que se sustituye siempre
-    // por el informe actual y el panel actual.
+    // The stored panel query may carry the dashboard_id of the report where the
+    // panel was created (cloned/imported into another report). The backend resolves
+    // the read grant and mandatory filters by that id, so it is always replaced
+    // with the current report and panel.
     const withCurrentDashboard = (q: Query): Query => {
       const dashboardId = (ebp as any).inject?.dashboard_id;
       if (!dashboardId || !q?.dashboard) return q;

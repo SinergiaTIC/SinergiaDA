@@ -243,7 +243,7 @@ export const ALLOWED_QUERY_MODES: string[] = ['EDA', 'SQL', 'TREE']; // ALLOWED_
 export const SHOW_WHAT_IF: boolean = true; // true → "What If?" scenarios button visible | false → hidden
 export const ALLOWED_JOIN_TYPES: string[] = ['left', 'inner', 'right']; // subset of 'left' | 'inner' | 'right' shown as join type options
 export const SHOW_CUSTOM_ACTION: boolean = true; // true → "Acción personalizada" visible en el menú del informe | false → oculta
-export const ENABLE_REPORT_READ_GRANT: boolean = false; // true → "Permisos de lectura adicionales" visible para admins en el menú del informe | false → oculta (debe coincidir con custom_behaviour.ENABLE_REPORT_READ_GRANT del backend)
+export const ENABLE_REPORT_READ_GRANT: boolean = false; // true → additional-read-permissions entry visible to admins in the report menu | false → hidden (must match custom_behaviour.ENABLE_REPORT_READ_GRANT in the backend)
 export const SHOW_ZOOM_IN_SIDEBAR: boolean = true; // true → zoom control lives inside the dashboard sidebar | false → zoom control lives in the filters bar
 export const KPI_CONFIG = { // KPI sizing/layout feature flags, grouped since there are many related settings.
     USE_EDALITICS_SIZE_LOGIC: true, // moves where the value's +/- control lives — true → Edalitics false -> forks

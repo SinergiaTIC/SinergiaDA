@@ -68,7 +68,7 @@ export class DashboardReadGrantModal implements OnInit {
     );
   }
 
-  /** Selecciona como tablas completas las tablas que usan los paneles del informe. */
+  /** Selects, as full tables, the tables used by the report panels. */
   public selectReportTables(): void {
     const used = new Set<string>();
     const knownTables = new Set<string>(this.tables.map((t: any) => t.value));
@@ -80,7 +80,7 @@ export class DashboardReadGrantModal implements OnInit {
       (query.filters || []).forEach((filter: any) => {
         if (filter.filter_table) used.add(String(filter.filter_table).split('.')[0]);
       });
-      // Paneles SQL: no hay campos de tabla; se detectan las tablas del modelo que aparecen en el SQL.
+      // SQL panels: there are no table fields; model tables appearing in the SQL are detected.
       if (typeof query.SQLexpression === 'string') {
         knownTables.forEach(table => {
           const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -109,8 +109,8 @@ export class QueryController {
             const filters = myQuery.filters;
             myQuery.filters = filters;
             myQuery.analized = true;
-            // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
-            // sobre las columnas concedidas en este informe.
+            // With a grant: the builder must not apply the model row restrictions
+            // on the columns granted in this report.
             const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataSourceObject, grant);
             const querys = await connection.getQueryBuilded(myQuery, builderModel, req.user);
             

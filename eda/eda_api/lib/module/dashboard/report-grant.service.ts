@@ -4,13 +4,13 @@ const eda_api_config = require('../../../config/eda_api_config')
 
 const ADMIN_ROLE = '135792467811111111111110'
 const ANONYMOUS_USER = '135792467811111111111112'
-/** Valor especial en config.sdaReadGrant.tables[].columns: todas las columnas de la tabla */
+/** Special value in config.sdaReadGrant.tables[].columns: all columns of the table */
 const ALL_COLUMNS = '*'
 
 /**
- * Concesión de lectura por informe (config.sdaReadGrant).
- * Añade acceso a las columnas indicadas para los usuarios/grupos listados,
- * sin saltarse el resto de restricciones del modelo.
+ * Per-report read grant (config.sdaReadGrant).
+ * Grants access to the listed columns for the listed users/groups,
+ * without bypassing the rest of the model restrictions.
  */
 export interface ReportGrantConfig {
   users?: string[]
@@ -18,7 +18,7 @@ export interface ReportGrantConfig {
   tables?: { table: string; columns: string[] }[]
 }
 
-/** Mapa tabla -> columnas permitidas por la concesión */
+/** Map table -> columns allowed by the grant */
 export type ReportGrant = Map<string, Set<string>>
 
 export class ReportGrantService {
@@ -35,12 +35,12 @@ export class ReportGrantService {
     return !!user?.role?.includes(ADMIN_ROLE)
   }
 
-  /** Cambiar la concesión de un informe (crear, actualizar, parcial, clonar) solo lo puede hacer un administrador. */
+  /** Changing a report grant (create, update, partial update, clone) is admin-only. */
   static isGrantChangeBlocked(key: string, user: any): boolean {
     return ReportGrantService.isEnabled() && !ReportGrantService.isAdmin(user) && (key === 'config' || key.startsWith('config.sdaReadGrant'))
   }
 
-  /** Solo un administrador puede crear o modificar la concesión. Para el resto, conserva la anterior. */
+  /** Only an administrator may create or modify the grant. For everyone else, the previous grant is kept. */
   static keepGrantForNonAdmin(newConfig: any, previousConfig: any, user: any): void {
     if (!ReportGrantService.isEnabled() || !newConfig || ReportGrantService.isAdmin(user)) return
     if (previousConfig?.sdaReadGrant !== undefined) {
@@ -50,12 +50,12 @@ export class ReportGrantService {
     }
   }
 
-  /** Devuelve la concesión del usuario para ese informe, o null si no aplica. Se lee siempre de base de datos. */
+  /** Returns the user's grant for that report, or null when it does not apply. Always read from the database. */
   static async resolve(dashboardId: any, user: any): Promise<ReportGrant | null> {
     if (!ReportGrantService.isEnabled() || !user || ReportGrantService.isPrivileged(user)) return null
-    // El id llega como string desde el cliente; se acepta también un ObjectId. Cualquier otro
-    // valor (o un id con formato inválido) se trata como "sin concesión" y se sigue el flujo
-    // de seguridad normal, en lugar de fallar la consulta.
+    // The id arrives as a string from the client; an ObjectId is also accepted. Any other
+    // value (or an id with an invalid format) is treated as "no grant" and the normal
+    // security flow continues, instead of failing the query.
     const id = typeof dashboardId === 'string'
       ? dashboardId
       : (dashboardId?._bsontype === 'ObjectId' ? dashboardId.toString() : null)
@@ -82,24 +82,24 @@ export class ReportGrantService {
       const columns = (t.columns || []).map(String)
       if (t.table && columns.length > 0) result.set(t.table, new Set(columns))
     })
-    // Sin tablas/columnas concedidas no hay concesión efectiva (p. ej. usuario listado pero
-    // sin tablas en el informe): no debe saltarse ningún control.
+    // With no granted tables/columns there is no effective grant (e.g. user listed but
+    // with no tables in the report): no check must be bypassed.
     return result.size > 0 ? result : null
   }
 
-  /** Campos extra al clonar: un no admin no hereda la concesión del original. */
+  /** Extra fields when cloning: a non-admin does not inherit the original grant. */
   static cloneGrantFields(user: any): any {
     if (!ReportGrantService.isEnabled() || ReportGrantService.isAdmin(user)) return {}
     return { sdaReadGrant: undefined }
   }
 
-  /** Quita de la lista de tablas prohibidas las tablas concedidas. */
+  /** Removes granted tables from the forbidden tables list. */
   static releaseTables(forbiddenTables: string[], grant: ReportGrant | null): string[] {
     if (!grant) return forbiddenTables
     return forbiddenTables.filter(t => !grant.has(t))
   }
 
-  /** True si la concesión permite leer esa columna (columna listada o tabla completa '*'). */
+  /** True when the grant allows reading that column (column listed or full table '*'). */
   static allowsColumn(grant: ReportGrant | null, table: string, column: string): boolean {
     if (!grant || !table || !column) return false
     const allowed = grant.get(table)
@@ -107,9 +107,9 @@ export class ReportGrantService {
   }
 
   /**
-   * Ajusta las columnas prohibidas a la concesión: quita las columnas concedidas que el
-   * modelo marcaba como prohibidas para el usuario y añade como prohibidas las columnas
-   * de tablas concedidas parcialmente que no están en la concesión.
+   * Adjusts forbidden columns to the grant: removes granted columns that the
+   * model marked as forbidden for the user and adds, as forbidden, the columns
+   * of partially granted tables that are not part of the grant.
    */
   static withGrantedColumns(forbiddenColumns: any[], dataModelObject: any, grant: ReportGrant | null): any[] {
     if (!grant) return forbiddenColumns
@@ -130,12 +130,12 @@ export class ReportGrantService {
   }
 
   /**
-   * Copia del modelo sin las restricciones de fila (model_granted_roles) sobre columnas
-   * concedidas. El QueryBuilder inyecta esas restricciones según el usuario (p. ej. ver
-   * solo contactos propios); sin esto, un informe con concesión puede devolver 0 filas
-   * aunque la tabla/columna esté liberada en los controles previos. Las restricciones
-   * sobre columnas no concedidas se mantienen. Las entradas 'fullTable' no las usa el
-   * builder, pero se conservan por si el objeto se usa para otros fines.
+   * Copy of the model without the row restrictions (model_granted_roles) on granted
+   * columns. The QueryBuilder injects those restrictions per user (e.g. seeing
+   * only their own contacts); without this, a report with a grant may return 0 rows
+   * even though the table/column was released by the previous checks. Restrictions
+   * on non-granted columns are kept. 'fullTable' entries are not used by the
+   * builder, but they are kept in case the object is used for other purposes.
    */
   static withoutGrantedColumnRestrictions(dataModelObject: any, grant: ReportGrant | null): any {
     if (!grant) return dataModelObject
@@ -149,7 +149,7 @@ export class ReportGrantService {
     return copy
   }
 
-  /** True si el SQL referencia el nombre de tabla como identificador completo. */
+  /** True when the SQL references the table name as a whole identifier. */
   static sqlReferencesTable(sql: string, table: string): boolean {
     if (!sql || !table) return false
     const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -157,10 +157,10 @@ export class ReportGrantService {
   }
 
   /**
-   * True si un panel SQL debe denegarse pese a haber concesión: el SQL libre solo puede
-   * acotarse por tabla, así que únicamente se permite cuando las tablas concedidas que
-   * referencia están concedidas completas ('*'). Con columnas concretas no es posible
-   * verificar qué lee el SQL y se deniega, igual que en las consultas EDA/TREE.
+   * True when a SQL panel must be denied despite having a grant: free SQL can only
+   * be bounded by table, so it is only allowed when the granted tables it
+   * references are granted in full ('*'). With specific columns it is not possible
+   * to verify what the SQL reads, so it is denied, just like in EDA/TREE queries.
    */
   static hasDeniedSqlReference(sql: any, grant: ReportGrant | null): boolean {
     if (!grant || typeof sql !== 'string' || !sql) return false
@@ -177,7 +177,7 @@ export class ReportGrantService {
     return !allowed.has(ALL_COLUMNS) && !allowed.has(column)
   }
 
-  /** Recoge referencias (tabla/columna) en campos (table_id/column_name) y filtros (filter_table/filter_column). */
+  /** Collects references (table/column) in fields (table_id/column_name) and filters (filter_table/filter_column). */
   static collectReferences(node: any, out: { table: string; column: string }[] = []): { table: string; column: string }[] {
     if (Array.isArray(node)) {
       node.forEach(n => ReportGrantService.collectReferences(n, out))
@@ -193,8 +193,8 @@ export class ReportGrantService {
   }
 
   /**
-   * True si la consulta usa SQL libre o referencia alguna columna no concedida.
-   * Nunca elimina campos en silencio: el llamador devuelve noDataAllowed, como el resto de restricciones.
+   * True when the query uses free SQL or references a non-granted column.
+   * Never silently drops fields: the caller returns noDataAllowed, like the rest of the restrictions.
    */
   static hasDeniedReference(query: any, grant: ReportGrant | null): boolean {
     if (!grant || !query) return false

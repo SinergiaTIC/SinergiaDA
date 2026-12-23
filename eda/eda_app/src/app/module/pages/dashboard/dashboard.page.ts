@@ -161,8 +161,8 @@ export class DashboardPage implements OnInit {
   injectEdaPanel: InjectEdaPanel;
 
   public onlyIcanEdit: boolean = false;
-  // true si el usuario accede a este informe solo por una concesión de lectura por
-  // informe (readGrantReadOnly del backend): el informe se muestra en solo lectura.
+  // true when the user accesses this report only through a per-report read grant
+  // (readGrantReadOnly from the backend): the report is shown read-only.
   public readGrantReadOnly: boolean = false;
   public refreshTime: number;
   public clickFiltersEnabled: boolean = true;
@@ -690,7 +690,7 @@ export class DashboardPage implements OnInit {
   }
 
   public canIedit(): boolean {
-    // Acceso por concesión de lectura: siempre solo lectura (el backend además lo impone).
+    // Access through a read grant: always read-only (the backend enforces it too).
     if (this.readGrantReadOnly) return false;
     let result: boolean = false;
     result = this.userService.isAdmin;

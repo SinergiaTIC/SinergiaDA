@@ -358,14 +358,14 @@ export class DashboardController {
 
 
   /**
-   * En los listados de informes se muestra el informe si el usuario puede ver el modelo
-   * (iCanSeeTheDashboard) o si tiene una concesión de lectura sobre este informe, aunque
-   * no tenga acceso directo al modelo.
+   * In report listings, the report is shown when the user can see the model
+   * (iCanSeeTheDashboard) or holds a read grant on this report, even
+   * without direct access to the model.
    */
   /**
-   * True si el usuario entra a este informe solo por una concesión de lectura por informe
-   * (no es administrador ni propietario del informe): en ese caso el informe es de solo
-   * lectura para él, tanto en la UI como en las operaciones de escritura.
+   * True when the user accesses this report only through a per-report read grant
+   * (not an administrator nor the report owner): in that case the report is read-only
+   * for them, both in the UI and in write operations.
    */
   private static async isReadGrantReadOnly(dashboardId: any, ownerId: any, user: any): Promise<boolean> {
     if (!user || ReportGrantService.isAdmin(user)) return false;
@@ -672,9 +672,9 @@ export class DashboardController {
 
         insertServerLog(req, 'info', 'DashboardAccessed', req.user.name, dashboard._id + '--' + dashboard.config.title);
 
-        // Quien accede al informe solo gracias a una concesión de lectura (no es admin ni
-        // propietario) lo ve en modo solo lectura: el frontend oculta la edición y el
-        // backend rechaza cualquier modificación (ver update/updateSpecific/delete).
+        // Users accessing the report only through a read grant (not admin nor
+        // owner) see it read-only: the frontend hides editing and the
+        // backend rejects any modification (see update/updateSpecific/delete).
         const readGrantReadOnly = await DashboardController.isReadGrantReadOnly(dashboard._id, dashboard.user, req.user);
 
         return res.status(200).json({ ok: true, dashboard, datasource: ds, readGrantReadOnly });
@@ -1685,8 +1685,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         }
       }
 
-      // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
-      // sobre las columnas concedidas en este informe.
+      // With a grant: the builder must not apply the model row restrictions
+      // on the columns granted in this report.
       const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataModelObject, grant);
 
       const query = await connection.getQueryBuilded(
@@ -2045,8 +2045,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const dataModel = await connection.getDataSource(req.body.model_id)
 
       const grant = await ReportGrantService.resolve(req.body.dashboard?.dashboard_id, req.user);
-      // SQL libre: solo se puede acotar por tabla. Con columnas concretas concedidas no es
-      // posible verificar qué lee el SQL, así que se deniega (como en EDA/TREE).
+      // Free SQL: it can only be bounded by table. With specific granted columns it is not
+      // possible to verify what the SQL reads, so it is denied (as in EDA/TREE).
       if (ReportGrantService.hasDeniedSqlReference(req.body.query?.SQLexpression, grant)) {
         return res.status(200).json([['noDataAllowed'], [[]]])
       }
@@ -2100,8 +2100,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         }
       }
 
-      // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
-      // sobre las columnas concedidas en este informe.
+      // With a grant: the builder must not apply the model row restrictions
+      // on the columns granted in this report.
       const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataModelObject, grant);
 
       const query = connection.BuildSqlQuery(
