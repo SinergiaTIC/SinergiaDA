@@ -17,6 +17,7 @@ module.exports = {
     //         ENFORCE_PERMISSIONS_ON_LINK_TABLES: false,
     //         CLOSED_MODEL_EXEMPT_TABLE_REGEX: '^sda_l_|__',
     //         AND_PERMISSIONS_WITHIN_TABLE: false,
+    //         ENABLE_REPORT_READ_GRANT: true, // concesiones de lectura por informe (config.sdaReadGrant); debe coincidir con ENABLE_REPORT_READ_GRANT del frontend
     //     },
     // },
     // cache_config: {

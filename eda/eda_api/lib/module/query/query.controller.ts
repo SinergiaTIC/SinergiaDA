@@ -55,7 +55,7 @@ export class QueryController {
                 mylabels = [];
 
                 for (const field of req.body.query.fields) {
-                    if (uniquesForbiddenTables.includes(field.table_id)) {
+                    if (uniquesForbiddenTables.includes(String(field.table_id).split('.')[0])) {
                         notAllowedColumns.push(field);
                     } else {
                         mylabels.push(field.column_name);
@@ -109,7 +109,10 @@ export class QueryController {
             const filters = myQuery.filters;
             myQuery.filters = filters;
             myQuery.analized = true;
-            const querys = await connection.getQueryBuilded(myQuery, dataSourceObject, req.user);
+            // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
+            // sobre las columnas concedidas en este informe.
+            const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataSourceObject, grant);
+            const querys = await connection.getQueryBuilded(myQuery, builderModel, req.user);
             
             console.log('ANALIZED QUERY');
             console.log('\n-------------------------------------------------------------------------------\n');

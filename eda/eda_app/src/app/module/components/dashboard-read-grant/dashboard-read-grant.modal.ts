@@ -71,10 +71,24 @@ export class DashboardReadGrantModal implements OnInit {
   /** Selecciona como tablas completas las tablas que usan los paneles del informe. */
   public selectReportTables(): void {
     const used = new Set<string>();
+    const knownTables = new Set<string>(this.tables.map((t: any) => t.value));
     (this.dashboard.dashboard.config?.panel || []).forEach((panel: any) => {
-      (panel.content?.query?.query?.fields || []).forEach((field: any) => {
+      const query = panel.content?.query?.query || {};
+      (query.fields || []).forEach((field: any) => {
         if (field.table_id) used.add(String(field.table_id).split('.')[0]);
       });
+      (query.filters || []).forEach((filter: any) => {
+        if (filter.filter_table) used.add(String(filter.filter_table).split('.')[0]);
+      });
+      // Paneles SQL: no hay campos de tabla; se detectan las tablas del modelo que aparecen en el SQL.
+      if (typeof query.SQLexpression === 'string') {
+        knownTables.forEach(table => {
+          const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`, 'i').test(query.SQLexpression)) {
+            used.add(table);
+          }
+        });
+      }
     });
     this.selectedTables = Array.from(used);
   }

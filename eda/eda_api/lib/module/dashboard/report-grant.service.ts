@@ -52,9 +52,22 @@ export class ReportGrantService {
 
   /** Devuelve la concesión del usuario para ese informe, o null si no aplica. Se lee siempre de base de datos. */
   static async resolve(dashboardId: any, user: any): Promise<ReportGrant | null> {
-    if (!ReportGrantService.isEnabled() || !dashboardId || typeof dashboardId !== 'string' || !user || ReportGrantService.isPrivileged(user)) return null
-    const dashboard: any = await Dashboard.findById(dashboardId, 'config.sdaReadGrant').exec()
-    const grant: ReportGrantConfig | undefined = dashboard?.config?.sdaReadGrant
+    if (!ReportGrantService.isEnabled() || !user || ReportGrantService.isPrivileged(user)) return null
+    // El id llega como string desde el cliente; se acepta también un ObjectId. Cualquier otro
+    // valor (o un id con formato inválido) se trata como "sin concesión" y se sigue el flujo
+    // de seguridad normal, en lugar de fallar la consulta.
+    const id = typeof dashboardId === 'string'
+      ? dashboardId
+      : (dashboardId?._bsontype === 'ObjectId' ? dashboardId.toString() : null)
+    if (!id) return null
+
+    let grant: ReportGrantConfig | undefined
+    try {
+      const dashboard: any = await Dashboard.findById(id, 'config.sdaReadGrant').exec()
+      grant = dashboard?.config?.sdaReadGrant
+    } catch {
+      return null
+    }
     if (!grant) return null
 
     const userId = user._id.toString()
@@ -65,8 +78,13 @@ export class ReportGrantService {
     if (!isGranted) return null
 
     const result: ReportGrant = new Map()
-    ;(grant.tables || []).forEach(t => result.set(t.table, new Set(t.columns || [])))
-    return result
+    ;(grant.tables || []).forEach(t => {
+      const columns = (t.columns || []).map(String)
+      if (t.table && columns.length > 0) result.set(t.table, new Set(columns))
+    })
+    // Sin tablas/columnas concedidas no hay concesión efectiva (p. ej. usuario listado pero
+    // sin tablas en el informe): no debe saltarse ningún control.
+    return result.size > 0 ? result : null
   }
 
   /** Campos extra al clonar: un no admin no hereda la concesión del original. */
@@ -81,18 +99,76 @@ export class ReportGrantService {
     return forbiddenTables.filter(t => !grant.has(t))
   }
 
-  /** Añade como prohibidas las columnas de tablas concedidas que no están en la concesión. */
+  /** True si la concesión permite leer esa columna (columna listada o tabla completa '*'). */
+  static allowsColumn(grant: ReportGrant | null, table: string, column: string): boolean {
+    if (!grant || !table || !column) return false
+    const allowed = grant.get(table)
+    return !!allowed && (allowed.has(ALL_COLUMNS) || allowed.has(column))
+  }
+
+  /**
+   * Ajusta las columnas prohibidas a la concesión: quita las columnas concedidas que el
+   * modelo marcaba como prohibidas para el usuario y añade como prohibidas las columnas
+   * de tablas concedidas parcialmente que no están en la concesión.
+   */
   static withGrantedColumns(forbiddenColumns: any[], dataModelObject: any, grant: ReportGrant | null): any[] {
     if (!grant) return forbiddenColumns
-    const extra: any[] = []
+    const result = forbiddenColumns.filter(fc => !ReportGrantService.allowsColumn(grant, fc.table, fc.column))
+    const seen = new Set(result.map(fc => `${fc.table}.${fc.column}`))
     grant.forEach((allowed, table) => {
       if (allowed.has(ALL_COLUMNS)) return
       const tableDef = dataModelObject.ds.model.tables.find(t => t.table_name === table)
       tableDef?.columns.forEach(col => {
-        if (!allowed.has(col.column_name)) extra.push({ table, column: col.column_name })
+        const key = `${table}.${col.column_name}`
+        if (!allowed.has(col.column_name) && !seen.has(key)) {
+          result.push({ table, column: col.column_name })
+          seen.add(key)
+        }
       })
     })
-    return forbiddenColumns.concat(extra)
+    return result
+  }
+
+  /**
+   * Copia del modelo sin las restricciones de fila (model_granted_roles) sobre columnas
+   * concedidas. El QueryBuilder inyecta esas restricciones según el usuario (p. ej. ver
+   * solo contactos propios); sin esto, un informe con concesión puede devolver 0 filas
+   * aunque la tabla/columna esté liberada en los controles previos. Las restricciones
+   * sobre columnas no concedidas se mantienen. Las entradas 'fullTable' no las usa el
+   * builder, pero se conservan por si el objeto se usa para otros fines.
+   */
+  static withoutGrantedColumnRestrictions(dataModelObject: any, grant: ReportGrant | null): any {
+    if (!grant) return dataModelObject
+    const copy = JSON.parse(JSON.stringify(dataModelObject))
+    const roles = copy.ds?.metadata?.model_granted_roles
+    if (Array.isArray(roles)) {
+      copy.ds.metadata.model_granted_roles = roles.filter((r: any) =>
+        !(r && r.column && r.column !== 'fullTable' && ReportGrantService.allowsColumn(grant, r.table, r.column))
+      )
+    }
+    return copy
+  }
+
+  /** True si el SQL referencia el nombre de tabla como identificador completo. */
+  static sqlReferencesTable(sql: string, table: string): boolean {
+    if (!sql || !table) return false
+    const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`, 'i').test(sql)
+  }
+
+  /**
+   * True si un panel SQL debe denegarse pese a haber concesión: el SQL libre solo puede
+   * acotarse por tabla, así que únicamente se permite cuando las tablas concedidas que
+   * referencia están concedidas completas ('*'). Con columnas concretas no es posible
+   * verificar qué lee el SQL y se deniega, igual que en las consultas EDA/TREE.
+   */
+  static hasDeniedSqlReference(sql: any, grant: ReportGrant | null): boolean {
+    if (!grant || typeof sql !== 'string' || !sql) return false
+    let denied = false
+    grant.forEach((allowed, table) => {
+      if (!allowed.has(ALL_COLUMNS) && ReportGrantService.sqlReferencesTable(sql, table)) denied = true
+    })
+    return denied
   }
 
   static isDenied(grant: ReportGrant | null, table: string, column: string): boolean {

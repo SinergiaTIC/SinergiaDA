@@ -92,8 +92,25 @@ export const QueryUtils = {
   switchAndRun: async (ebp: EdaBlankPanelComponent, query: Query) => {
     const isSqlMode = ebp.selectedQueryMode === 'SQL';
 
+    // La query almacenada del panel puede traer el dashboard_id del informe donde se
+    // creó el panel (clonado/importado a otro informe). El backend resuelve por ese id
+    // la concesión de lectura y los filtros obligatorios, así que se sustituye siempre
+    // por el informe actual y el panel actual.
+    const withCurrentDashboard = (q: Query): Query => {
+      const dashboardId = (ebp as any).inject?.dashboard_id;
+      if (!dashboardId || !q?.dashboard) return q;
+      return {
+        ...q,
+        dashboard: {
+          ...q.dashboard,
+          dashboard_id: dashboardId,
+          panel_id: (ebp as any).panel?.id ?? q.dashboard.panel_id
+        }
+      };
+    };
+
     const executeEdaQuery = async (): Promise<any> => {
-      const filteredQuery: Query = {
+      const filteredQuery: Query = withCurrentDashboard({
         ...query,
         query: {
           ...query.query,
@@ -102,12 +119,12 @@ export const QueryUtils = {
             ['not_null', 'not_null_nor_empty', 'null_or_empty'].includes(f.filter_type)
           )
         }
-      };
+      });
       return ebp.dashboardService.executeQuery(filteredQuery).toPromise();
     };
 
     const executeSqlQuery = async (): Promise<any> => {
-      const response = await ebp.dashboardService.executeSqlQuery(query).toPromise();
+      const response = await ebp.dashboardService.executeSqlQuery(withCurrentDashboard(query)).toPromise();
       const [headers, rows] = response;
 
       const types = headers.map((_, i) => {

@@ -686,8 +686,13 @@ export class DashboardSidebarComponent implements AfterViewInit {
 
   public async saveReadGrant(sdaReadGrant: any) {
     this.isReadGrantDialogVisible = false;
+    const previousGrant = this.dashboard.dashboard.config.sdaReadGrant;
     this.dashboard.dashboard.config.sdaReadGrant = sdaReadGrant;
-    await this.dashboard.saveDashboard();
+    try {
+      await this.dashboard.saveDashboard();
+    } catch {
+      this.dashboard.dashboard.config.sdaReadGrant = previousGrant;
+    }
   }
 
   public async saveMailConfig(sendViaMailConfig: any) {
@@ -1042,7 +1047,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
     const imProperty = userName === this.dashboard.dashboard.user;
     const isObserver = JSON.parse(user).role.includes('135792467811111111111113');
     const onlyIcanEdit = this.dashboard.dashboard.config.onlyIcanEdit ? this.dashboard.dashboard.config.onlyIcanEdit: true ;
-    return userName === '135792467811111111111112' || (!onlyIcanEdit && !imProperty) || isObserver;
+    return userName === '135792467811111111111112' || (!onlyIcanEdit && !imProperty) || isObserver || this.dashboard.readGrantReadOnly === true;
   }
 
   public isEditableCheck() {
@@ -1051,7 +1056,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
     const userRole = JSON.parse(user).role;
     const isAdmin = userRole.includes('135792467811111111111110');
     const imProperty = userId === this.dashboard.dashboard.user;
-    return (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin );
+    return this.dashboard.readGrantReadOnly !== true && (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin );
   }
 
   toggleClickFilters() {

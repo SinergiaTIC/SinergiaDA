@@ -917,7 +917,9 @@ export class GlobalFilterComponent implements OnInit {
         const queryParams = {
             table: targetTable,
             dataSource: this.dashboard.dataSource._id,
-            dashboard: '',
+            // Id del informe actual: sin él, la concesión de lectura por informe no se
+            // resuelve en los selectores sobre tablas concedidas.
+            dashboard: this.dashboard.dashboardId,
             panel: '',
             filters: []
         };

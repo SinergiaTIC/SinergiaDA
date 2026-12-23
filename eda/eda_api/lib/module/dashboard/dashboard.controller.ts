@@ -106,7 +106,7 @@ export class DashboardController {
               // Obtain the name of the data source
                dashboard.config.ds.name = ds.ds?.metadata?.model_name ?? 'N/A';
               dashboard.config.ds.type = ds.ds?.connection?.type ?? 'N/A';
-              if (this.iCanSeeTheDashboard(req, ds) == true) {
+              if (await this.canListDashboard(req, dashboard, ds)) {
                 privateDashboards.push(dashboard);
               }
           }else{
@@ -169,7 +169,7 @@ export class DashboardController {
                   if( ds ){
                         dashboard.config.ds.name = ds.ds?.metadata?.model_name ?? 'N/A';
                         dashboard.config.ds.type = ds.ds?.connection?.type ?? 'N/A';
-                        if (this.iCanSeeTheDashboard(req, ds) == true) {
+                        if (await this.canListDashboard(req, dashboard, ds)) {
                           groupDashboards.push(dashboard)
                         }else{
                          //console.log('No pudo ver el informe ' +  dashboard);
@@ -241,7 +241,7 @@ export class DashboardController {
         if( ds ){
             dashboard.config.ds.name = ds.ds?.metadata?.model_name ?? 'N/A';
             dashboard.config.ds.type = ds.ds?.connection?.type ?? 'N/A';
-            if (this.iCanSeeTheDashboard(req, ds) == true) {
+            if (await this.canListDashboard(req, dashboard, ds)) {
                openDashboards.push(dashboard);
             }else{
                //console.log('No puedo ver el informe ' + dashboard            )
@@ -298,7 +298,7 @@ export class DashboardController {
             // Obtain the name of the data source
             dashboard.config.ds.name = ds.ds?.metadata?.model_name ?? 'N/A';
             dashboard.config.ds.type = ds.ds?.connection?.type ?? 'N/A';
-            if (this.iCanSeeTheDashboard(req, ds) == true) {
+            if (await this.canListDashboard(req, dashboard, ds)) {
               commonDashboards.push(dashboard);
             }
         }else{
@@ -356,6 +356,27 @@ export class DashboardController {
   }
 
 
+
+  /**
+   * En los listados de informes se muestra el informe si el usuario puede ver el modelo
+   * (iCanSeeTheDashboard) o si tiene una concesión de lectura sobre este informe, aunque
+   * no tenga acceso directo al modelo.
+   */
+  /**
+   * True si el usuario entra a este informe solo por una concesión de lectura por informe
+   * (no es administrador ni propietario del informe): en ese caso el informe es de solo
+   * lectura para él, tanto en la UI como en las operaciones de escritura.
+   */
+  private static async isReadGrantReadOnly(dashboardId: any, ownerId: any, user: any): Promise<boolean> {
+    if (!user || ReportGrantService.isAdmin(user)) return false;
+    if (ownerId && user._id?.toString() === ownerId.toString()) return false;
+    return !!(await ReportGrantService.resolve(dashboardId, user));
+  }
+
+  private static async canListDashboard(req: Request, dashboard: any, ds: any): Promise<boolean> {
+    if (this.iCanSeeTheDashboard(req, ds)) return true;
+    return !!(await ReportGrantService.resolve(dashboard?._id?.toString(), req.user));
+  }
 
   /**
    * Determines if the user can view the dashboard according to the datasource permissions.
@@ -620,7 +641,7 @@ export class DashboardController {
             dashboard.config.panel?.forEach(panel => {
               if (panel.content?.query?.query?.fields) {
                 panel.content.query.query.fields = panel.content.query.query.fields.filter(
-                  field => !uniquesForbiddenTables.includes(field.table_id)
+                  field => !uniquesForbiddenTables.includes(String(field.table_id).split('.')[0])
                 );
               }
             });
@@ -651,7 +672,12 @@ export class DashboardController {
 
         insertServerLog(req, 'info', 'DashboardAccessed', req.user.name, dashboard._id + '--' + dashboard.config.title);
 
-        return res.status(200).json({ ok: true, dashboard, datasource: ds });
+        // Quien accede al informe solo gracias a una concesión de lectura (no es admin ni
+        // propietario) lo ve en modo solo lectura: el frontend oculta la edición y el
+        // backend rechaza cualquier modificación (ver update/updateSpecific/delete).
+        const readGrantReadOnly = await DashboardController.isReadGrantReadOnly(dashboard._id, dashboard.user, req.user);
+
+        return res.status(200).json({ ok: true, dashboard, datasource: ds, readGrantReadOnly });
 
       } catch (err) {
         console.log(err);
@@ -783,6 +809,10 @@ export class DashboardController {
         const previousTitle = dashboard.config?.title || '-'
         const previousVisibility = dashboard.config?.visible || '-'
 
+        if (await DashboardController.isReadGrantReadOnly(req.params.id, dashboard.user, req.user)) {
+          return next(new HttpException(403, 'This dashboard is read-only for users accessing it through a read grant'));
+        }
+
         ReportGrantService.keepGrantForNonAdmin(body.config, dashboard.config, req.user);
         dashboard.config = body.config
         dashboard.group = body.group
@@ -855,6 +885,11 @@ export class DashboardController {
       }
 
       const previousDashboard = await Dashboard.findById(id).exec();
+
+      if (await DashboardController.isReadGrantReadOnly(id, previousDashboard?.user, req.user)) {
+        return next(new HttpException(403, 'This dashboard is read-only for users accessing it through a read grant'));
+      }
+
       const previousTitle = previousDashboard?.config?.title || '-';
       const previousVisibility = previousDashboard?.config?.visible || '-';
 
@@ -914,6 +949,11 @@ export class DashboardController {
 
   static async delete(req: Request, res: Response, next: NextFunction) {
     try {
+      const currentOwner = await Dashboard.findById(req.params.id, 'user').exec();
+      if (await DashboardController.isReadGrantReadOnly(req.params.id, currentOwner?.user, req.user)) {
+        return next(new HttpException(403, 'This dashboard is read-only for users accessing it through a read grant'));
+      }
+
       if (!DashboardController.canManagePublicDashboards(req)) {
         const current = await Dashboard.findById(req.params.id, 'config.visible').exec();
         if (DashboardController.isPublicVisibility(current?.config?.visible)) {
@@ -1645,9 +1685,13 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         }
       }
 
+      // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
+      // sobre las columnas concedidas en este informe.
+      const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataModelObject, grant);
+
       const query = await connection.getQueryBuilded(
         myQuery,
-        dataModelObject,
+        builderModel,
         req.user,
         req.body.query.queryLimit // Agregado de limite para fuente de datos generados a partir de un excel
       )
@@ -1736,7 +1780,7 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
 
   // Revisar si hay predicción y el tipo
   if(req.body.query?.prediction && req.body.query?.prediction !== 'None' && ['line','area','table'].includes(req.body.output?.config?.chartType)) {
-    await DashboardController.setupPrediction(output, req.body, myQuery, connection, dataModelObject, req.user)
+    await DashboardController.setupPrediction(output, req.body, myQuery, connection, builderModel, req.user)
   }
 
   console.log(
@@ -2000,8 +2044,15 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
       const connection = await ManagerConnectionService.getConnection(req.body.model_id, connectionProps);
       const dataModel = await connection.getDataSource(req.body.model_id)
 
+      const grant = await ReportGrantService.resolve(req.body.dashboard?.dashboard_id, req.user);
+      // SQL libre: solo se puede acotar por tabla. Con columnas concretas concedidas no es
+      // posible verificar qué lee el SQL, así que se deniega (como en EDA/TREE).
+      if (ReportGrantService.hasDeniedSqlReference(req.body.query?.SQLexpression, grant)) {
+        return res.status(200).json([['noDataAllowed'], [[]]])
+      }
+
       /**Security check */
-      const allowed = DashboardController.securityCheck(dataModel, req.user)
+      const allowed = grant ? true : DashboardController.securityCheck(dataModel, req.user)
       if (!allowed) {
         return next(
           new HttpException(
@@ -2019,6 +2070,8 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         req['user'].role,
         req.user._id
       )
+
+      uniquesForbiddenTables = ReportGrantService.releaseTables(uniquesForbiddenTables, grant);
 
       const includesAdmin = req['user'].role.includes("135792467811111111111110")
       if (includesAdmin || DashboardController.isAnonymousUser(req.user)) {
@@ -2047,9 +2100,13 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         }
       }
 
+      // Con concesión: el builder no debe aplicar las restricciones de fila del modelo
+      // sobre las columnas concedidas en este informe.
+      const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataModelObject, grant);
+
       const query = connection.BuildSqlQuery(
         req.body.query,
-        dataModelObject,
+        builderModel,
         req.user
       )
       builtQuery = query
@@ -2406,9 +2463,12 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
           }
         }
       }
+      const grant = await ReportGrantService.resolve(req.body.dashboard?.dashboard_id, req.user);
+      const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataModelObject, grant);
+
       const query = await connection.getQueryBuilded(
         req.body.query,
-        dataModelObject,
+        builderModel,
         req.user
       )
       return res.status(200).json(query)

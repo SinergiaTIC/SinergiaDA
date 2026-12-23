@@ -161,6 +161,9 @@ export class DashboardPage implements OnInit {
   injectEdaPanel: InjectEdaPanel;
 
   public onlyIcanEdit: boolean = false;
+  // true si el usuario accede a este informe solo por una concesión de lectura por
+  // informe (readGrantReadOnly del backend): el informe se muestra en solo lectura.
+  public readGrantReadOnly: boolean = false;
   public refreshTime: number;
   public clickFiltersEnabled: boolean = true;
   public stopRefresh: boolean = false;
@@ -400,6 +403,7 @@ export class DashboardPage implements OnInit {
       return;
     }
     const dashboard = data.dashboard;
+    this.readGrantReadOnly = data.readGrantReadOnly === true;
     this.dataSource = data.datasource;
     if (dashboard?.config) {
       this.onlyIcanEdit = dashboard.config.onlyIcanEdit ;
@@ -654,7 +658,7 @@ export class DashboardPage implements OnInit {
       dataSource: this.dataSource,
       dashboard_id: this.dashboardId,
       applyToAllfilter: this.applyToAllfilter,
-      isObserver: this.grups.filter(group => group.name === 'EDA_RO' && group.users.includes(userID)).length !== 0,
+      isObserver: this.readGrantReadOnly || this.grups.filter(group => group.name === 'EDA_RO' && group.users.includes(userID)).length !== 0,
       gridsterOptions: this.gridsterOptions
     }
     this.stylesProviderService.loadedPanels = dashboard.config?.panel?.length || -1;
@@ -686,6 +690,8 @@ export class DashboardPage implements OnInit {
   }
 
   public canIedit(): boolean {
+    // Acceso por concesión de lectura: siempre solo lectura (el backend además lo impone).
+    if (this.readGrantReadOnly) return false;
     let result: boolean = false;
     result = this.userService.isAdmin;
     // if not admin...

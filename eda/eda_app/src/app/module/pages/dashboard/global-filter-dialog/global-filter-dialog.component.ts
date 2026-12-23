@@ -453,6 +453,8 @@ export class GlobalFilterDialogComponent implements OnInit, OnDestroy {
         const params = {
             table: this.globalFilter.selectedTable.table_name,
             dataSource: this.dataSource._id,
+            // Id del informe actual para que la concesión de lectura por informe se resuelva.
+            dashboard: this.dashboard?.dashboardId,
             forSelector: true,
             panel: '',
             filters: []

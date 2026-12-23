@@ -1031,7 +1031,7 @@ styleClass: "text-gray-500 italic",
     const imProperty = userId === this.dashboard.dashboard.user;
     const isObserver = (user.role || []).includes(this.OBSERVER_ID);
     const onlyIcanEdit = this.dashboard.dashboard.config.onlyIcanEdit ?? true;
-    return userId === this.ANONIM_ID || (!onlyIcanEdit && !imProperty) || isObserver;
+    return userId === this.ANONIM_ID || (!onlyIcanEdit && !imProperty) || isObserver || this.dashboard?.readGrantReadOnly === true;
   }
 
   public isEditableCheck(): boolean {
@@ -1040,7 +1040,7 @@ styleClass: "text-gray-500 italic",
     const userId = user._id;
     const isAdmin = (user.role || []).includes(this.ADMIN_ID);
     const imProperty = userId === this.dashboard.dashboard.user;
-    return !this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin;
+    return this.dashboard?.readGrantReadOnly !== true && (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin);
   }
 
   /**
