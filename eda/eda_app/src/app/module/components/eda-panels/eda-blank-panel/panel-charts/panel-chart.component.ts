@@ -248,12 +248,12 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
      * transformation; the core only hands over the standard inject payload.
      * @param plugin registered visualization plugin
      */
-    private renderVisualizationPlugin(plugin: IVisualizationPlugin) {
+    private renderVisualizationPlugin(plugin: IVisualizationPlugin, configOverride?: any) {
         this.entry.clear();
         const inject: VisualizationInject = {
             data: this.props.data,
             query: this.props.query,
-            config: this.props.config?.getConfig?.() ?? {},
+            config: configOverride ?? this.props.config?.getConfig?.() ?? {},
             chartType: this.props.chartType,
             edaChart: this.props.edaChart,
             palette: this.paletaActual,
@@ -1864,7 +1864,8 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
                 // Visualization plugins re-render with a fresh inject payload (palette,
                 // dimensions and styles may all have changed), like the core D3 charts.
                 else if (plugin) {
-                    this.renderVisualizationPlugin(plugin);
+                    // Preserve the live plugin state (unsaved layout/settings) across the re-render.
+                    this.renderVisualizationPlugin(plugin, this.componentRef?.instance?.getConfig?.());
                 }
             } catch (err) {
                 console.error('Error en updateComponent:', err);

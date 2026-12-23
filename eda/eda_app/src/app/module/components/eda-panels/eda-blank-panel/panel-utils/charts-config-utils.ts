@@ -37,7 +37,10 @@ export const ChartsConfigUtils = {
       if (savedPaletteName) {
         config['paletteName'] = savedPaletteName;
       }
-      return new ChartConfig(config);
+      const wrapped = new ChartConfig(config);
+      // Keep the live props in sync so a re-render after saving re-injects the fresh config.
+      ebp.panelChart.props.config = wrapped;
+      return wrapped;
     }
 
 
