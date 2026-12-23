@@ -22,6 +22,7 @@ module.exports = {
             ENFORCE_PERMISSIONS_ON_LINK_TABLES: false, // false -> tables matching CLOSED_MODEL_EXEMPT_TABLE_REGEX are never forbidden.
             CLOSED_MODEL_EXEMPT_TABLE_REGEX: '^sda_l_|__',
             AND_PERMISSIONS_WITHIN_TABLE: false, // false -> permissions grouped by table: OR within table, AND across tables (SDA).
+            ENABLE_REPORT_READ_GRANT: true, // false -> per-report read grant (config.sdaReadGrant) is ignored.
         },
     },
 };

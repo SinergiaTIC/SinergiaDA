@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { HttpException } from "../global/model";
 import ManagerConnectionService from "../../services/connection/manager-connection.service";
 import { DashboardController, buildPanelQueryErrorType } from "../dashboard/dashboard.controller";
+import { ReportGrantService } from "../dashboard/report-grant.service";
 import formatDate from '../../services/date-format/date-format.service'
 import { QueryModeUtil } from '../../utils/query-mode.util';
 import { insertServerLog } from '../../services/server-log/server-log.service';
@@ -17,8 +18,13 @@ export class QueryController {
             const connection = await ManagerConnectionService.getConnection(req.body.model_id, req.body.dashboard?.connectionProperties);
             const dataSource = await connection.getDataSource(req.body.model_id, req.qs.properties);
 
+            const grant = await ReportGrantService.resolve(req.body.dashboard?.dashboard_id, req.user);
+            if (ReportGrantService.hasDeniedReference(req.body.query, grant)) {
+                return res.status(200).json([['noDataAllowed'], [[]]]);
+            }
+
             /**Security check */
-            const allowed = DashboardController.securityCheck(dataSource, req.user);
+            const allowed = grant ? true : DashboardController.securityCheck(dataSource, req.user);
             if (!allowed) {
                 return next(
                     new HttpException(500, `Sorry, you are not allowed here, contact your administrator`)
@@ -28,7 +34,7 @@ export class QueryController {
             const isAdmin = req['user'].role.includes("135792467811111111111110");
 
             const dataSourceObject = JSON.parse(JSON.stringify(dataSource));
-            const uniquesForbiddenTables = [];
+            let uniquesForbiddenTables = [];
 
             if (!isAdmin) {
                 /** Forbidden tables (not AdminUser) */
@@ -38,6 +44,7 @@ export class QueryController {
                     uniquesForbiddenTables.push(table);
                 }
             }
+            uniquesForbiddenTables = ReportGrantService.releaseTables(uniquesForbiddenTables, grant);
 
 
             let myQuery: any;
@@ -48,7 +55,7 @@ export class QueryController {
                 mylabels = [];
 
                 for (const field of req.body.query.fields) {
-                    if (uniquesForbiddenTables.includes(field.table_id)) {
+                    if (uniquesForbiddenTables.includes(String(field.table_id).split('.')[0])) {
                         notAllowedColumns.push(field);
                     } else {
                         mylabels.push(field.column_name);
@@ -102,7 +109,10 @@ export class QueryController {
             const filters = myQuery.filters;
             myQuery.filters = filters;
             myQuery.analized = true;
-            const querys = await connection.getQueryBuilded(myQuery, dataSourceObject, req.user);
+            // With a grant: the builder must not apply the model row restrictions
+            // on the columns granted in this report.
+            const builderModel = ReportGrantService.withoutGrantedColumnRestrictions(dataSourceObject, grant);
+            const querys = await connection.getQueryBuilded(myQuery, builderModel, req.user);
             
             console.log('ANALIZED QUERY');
             console.log('\n-------------------------------------------------------------------------------\n');

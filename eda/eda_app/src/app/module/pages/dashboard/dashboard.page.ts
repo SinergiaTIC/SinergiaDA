@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { lastValueFrom, Subscription } from 'rxjs';
 import { DateUtils } from '@eda/services/utils/date-utils.service';
 import { resolveQueryMode, isEdaQueryMode } from '@eda/shared/utils/query-mode.util';
-import { ALLOWED_QUERY_MODES } from '@eda/configs/customizable/customizable_merged';
+import { ALLOWED_QUERY_MODES, ENABLE_REPORT_READ_GRANT } from '@eda/configs/customizable/customizable_merged';
 import * as _ from 'lodash';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
@@ -161,6 +161,12 @@ export class DashboardPage implements OnInit {
   injectEdaPanel: InjectEdaPanel;
 
   public onlyIcanEdit: boolean = false;
+  // true when the user accesses this report only through a per-report read grant
+  // (readGrantReadOnly from the backend): the report is shown read-only.
+  public readGrantReadOnly: boolean = false;
+  // Effective backend flag (reportReadGrantEnabled in the getDashboard response): the
+  // read-grant UI is only shown when the feature is enabled in both app and API.
+  public reportReadGrantEnabled: boolean = false;
   public refreshTime: number;
   public clickFiltersEnabled: boolean = true;
   public stopRefresh: boolean = false;
@@ -400,6 +406,8 @@ export class DashboardPage implements OnInit {
       return;
     }
     const dashboard = data.dashboard;
+    this.readGrantReadOnly = data.readGrantReadOnly === true;
+    this.reportReadGrantEnabled = data.reportReadGrantEnabled === true;
     this.dataSource = data.datasource;
     if (dashboard?.config) {
       this.onlyIcanEdit = dashboard.config.onlyIcanEdit ;
@@ -654,7 +662,7 @@ export class DashboardPage implements OnInit {
       dataSource: this.dataSource,
       dashboard_id: this.dashboardId,
       applyToAllfilter: this.applyToAllfilter,
-      isObserver: this.grups.filter(group => group.name === 'EDA_RO' && group.users.includes(userID)).length !== 0,
+      isObserver: this.readGrantReadOnly || this.grups.filter(group => group.name === 'EDA_RO' && group.users.includes(userID)).length !== 0,
       gridsterOptions: this.gridsterOptions
     }
     this.stylesProviderService.loadedPanels = dashboard.config?.panel?.length || -1;
@@ -686,6 +694,8 @@ export class DashboardPage implements OnInit {
   }
 
   public canIedit(): boolean {
+    // Access through a read grant: always read-only (the backend enforces it too).
+    if (this.readGrantReadOnly) return false;
     let result: boolean = false;
     result = this.userService.isAdmin;
     // if not admin...
@@ -1319,6 +1329,7 @@ export class DashboardPage implements OnInit {
         urls: this.dashboard.config.urls,
         author: this.dashboard.config?.author,
         orderDependentFilters: this.globalFilter?.orderDependentFilters,
+        ...(ENABLE_REPORT_READ_GRANT && this.reportReadGrantEnabled ? { sdaReadGrant: this.dashboard.config.sdaReadGrant } : {}),
       },
       group: this.dashboard.group ? _.map(this.dashboard.group) : undefined,
     };

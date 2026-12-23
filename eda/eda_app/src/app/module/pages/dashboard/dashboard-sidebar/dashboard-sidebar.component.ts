@@ -26,6 +26,7 @@ import { DashboardEditStyleDialog } from "../../../components/dashboard-edit-sty
 import { DashboardCustomActionDialog } from "../../../components/dashboard-custom-action/dashboard-custom-action.dialog";
 import { DashboardTagModal } from "../dashboard-tag/dashboard-tag.modal";
 import { DashboardMailConfigModal } from "../../../components/dashboard-mail-config/dashboard-mail-config.modal";
+import { DashboardReadGrantModal } from "../../../components/dashboard-read-grant/dashboard-read-grant.modal";
 import { ImportPanelDialog } from "../../../components/import-panel/import-panel.dialog";
 import { DependentFilters } from "../../../components/dependent-filters/dependent-filters.component";
 import { DashboardVisibleModal } from "../../../components/dashboard-visible/dashboard-visible.modal";
@@ -41,6 +42,7 @@ const STANDALONE_COMPONENTS = [
     DashboardCustomActionDialog,
     DashboardTagModal,
     DashboardMailConfigModal,
+    DashboardReadGrantModal,
     DashboardVisibleModal,
     ImportPanelDialog,
     DependentFilters,
@@ -119,6 +121,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
   isEditStyleDialogVisible = false;
   isCustomActionDialogVisible = false;
   isMailConfigDialogVisible = false;
+  isReadGrantDialogVisible = false;
   isVisibleModalVisible = false;
   isTagModalVisible = false;
   inputVisible: boolean = false;
@@ -677,6 +680,21 @@ export class DashboardSidebarComponent implements AfterViewInit {
     this.isMailConfigDialogVisible = false;
   }
 
+  public closeReadGrant() {
+    this.isReadGrantDialogVisible = false;
+  }
+
+  public async saveReadGrant(sdaReadGrant: any) {
+    this.isReadGrantDialogVisible = false;
+    const previousGrant = this.dashboard.dashboard.config.sdaReadGrant;
+    this.dashboard.dashboard.config.sdaReadGrant = sdaReadGrant;
+    try {
+      await this.dashboard.saveDashboard();
+    } catch {
+      this.dashboard.dashboard.config.sdaReadGrant = previousGrant;
+    }
+  }
+
   public async saveMailConfig(sendViaMailConfig: any) {
     // Close panel
     this.isMailConfigDialogVisible = false;
@@ -1029,7 +1047,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
     const imProperty = userName === this.dashboard.dashboard.user;
     const isObserver = JSON.parse(user).role.includes('135792467811111111111113');
     const onlyIcanEdit = this.dashboard.dashboard.config.onlyIcanEdit ? this.dashboard.dashboard.config.onlyIcanEdit: true ;
-    return userName === '135792467811111111111112' || (!onlyIcanEdit && !imProperty) || isObserver;
+    return userName === '135792467811111111111112' || (!onlyIcanEdit && !imProperty) || isObserver || this.dashboard.readGrantReadOnly === true;
   }
 
   public isEditableCheck() {
@@ -1038,7 +1056,7 @@ export class DashboardSidebarComponent implements AfterViewInit {
     const userRole = JSON.parse(user).role;
     const isAdmin = userRole.includes('135792467811111111111110');
     const imProperty = userId === this.dashboard.dashboard.user;
-    return (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin );
+    return this.dashboard.readGrantReadOnly !== true && (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin );
   }
 
   toggleClickFilters() {

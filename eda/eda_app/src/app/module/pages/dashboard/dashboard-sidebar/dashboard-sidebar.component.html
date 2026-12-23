@@ -181,6 +181,9 @@
 @if(isMailConfigDialogVisible){
   <app-dashboard-mail-config [dashboard]="dashboard" (apply)="saveMailConfig($event)" (close)="closeMailConfig()"></app-dashboard-mail-config>
 }
+@if(isReadGrantDialogVisible){
+  <app-dashboard-read-grant [dashboard]="dashboard" (apply)="saveReadGrant($event)" (close)="closeReadGrant()"></app-dashboard-read-grant>
+}
 
 @if(isVisibleModalVisible){
   <app-dashboard-visible [dashboard]="dashboard" (apply)="saveVisibleModal($event)" (close)="closeVisibleModal()"></app-dashboard-visible>
