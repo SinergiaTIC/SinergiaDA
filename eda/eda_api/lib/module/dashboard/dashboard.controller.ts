@@ -2125,7 +2125,9 @@ static  convertColumnToForbiddenColumn(columns: any[], sample: any): any[] {
         if (oracleDataTypes.length > 1) {
           for (var i = 0; i < oracleDataTypes.length - 1; i++) {
             for (var j = 0; j < oracleDataTypes[i].length; j++) {
-              if (oracleDataTypes[j][0] === 'int' && oracleDataTypes[i][j] !== oracleDataTypes[i + 1][j]) {
+              // types are stored one array per row: a column's type lives at [0][j],
+              // not at [j][0] (with j a column index, [j] could exceed the row count).
+              if (oracleDataTypes[0][j] === 'int' && oracleDataTypes[i][j] !== oracleDataTypes[i + 1][j]) {
                 oracleEval = false;
               }
             }
