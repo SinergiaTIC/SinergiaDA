@@ -15,6 +15,64 @@ import { BubblechartConfig } from '../panel-charts/chart-configuration-models/bu
 import { TreeTableConfig } from '../panel-charts/chart-configuration-models/treeTable-config';
 import { KPI_CONFIG } from '@eda/configs/customizable/customizable_merged';
 
+// Custom per-chart config fields that live outside the small set of "core" ones (chartType,
+// query, colors...). Every place that saves, reloads, or applies this config (setConfig() here,
+// changeChartType() and onCloseChartProperties() in eda-blank-panel.component.ts) needs to know
+// this exact list - keeping it in one place is what stops a newly added field (like the
+// innerRadiusPercent/useGradient/coloredBarsConfig ones before it) from silently being dropped
+// in one of the other spots. Applied uniformly regardless of chart type - a field irrelevant to
+// the current type (e.g. innerRadiusPercent on a bar chart) is simply ignored by that chart's
+// renderer, never causes an actual bug.
+export interface CustomChartConfigField {
+  name: string;
+  default: any;
+  // Only a few fields fall back to `default` when the field key itself is missing from an
+  // otherwise-present config object; the rest stay `undefined` in that case. This mirrors the
+  // pre-existing (inconsistent) behavior exactly - not something to silently "fix" as a side
+  // effect of unifying these three call sites.
+  fallbackIfMissing?: boolean;
+}
+
+export const CUSTOM_CHART_CONFIG_FIELDS: CustomChartConfigField[] = [
+  { name: 'addTrend', default: false },
+  { name: 'addComparative', default: false },
+  { name: 'showLabels', default: false },
+  { name: 'showLabelsPercent', default: false },
+  { name: 'labelColorMode', default: 'series', fallbackIfMissing: true },
+  { name: 'labelCustomColor', default: '#000000' },
+  { name: 'showPointLines', default: false },
+  { name: 'highlightMainSeries', default: false },
+  { name: 'mainSeries', default: null },
+  { name: 'secondAxis', default: false },
+  { name: 'showPredictionLines', default: false },
+  { name: 'numberOfColumns', default: null },
+  { name: 'assignedColors', default: [] },
+  { name: 'chartLegend', default: true, fallbackIfMissing: true },
+  { name: 'sortLegendAlphabetically', default: false, fallbackIfMissing: true },
+  { name: 'coloredBarsConfig', default: null },
+  { name: 'showUniqueColors', default: null },
+  { name: 'uniqueBarColors', default: null },
+  { name: 'showGridLines', default: true, fallbackIfMissing: true },
+  { name: 'innerRadiusPercent', default: null },
+  { name: 'useGradient', default: true, fallbackIfMissing: true },
+  { name: 'useRoundedBars', default: true, fallbackIfMissing: true },
+  { name: 'chartAnimation', default: true, fallbackIfMissing: true },
+  { name: 'useIcons', default: false },
+  { name: 'assignedIcons', default: [] },
+  { name: 'categoryLabelMaxChars', default: 0 },
+  { name: 'categoryLabelCharsEnabled', default: false },
+];
+
+export function readCustomFields(cfg: any, fields: CustomChartConfigField[]): any {
+  const result: any = {};
+  fields.forEach(field => {
+    result[field.name] = cfg
+      ? (field.fallbackIfMissing ? cfg[field.name] ?? field.default : cfg[field.name])
+      : field.default;
+  });
+  return result;
+}
+
 export const ChartsConfigUtils = {
 
   setConfig: (ebp: EdaBlankPanelComponent) => {
@@ -22,7 +80,13 @@ export const ChartsConfigUtils = {
     let config: any = null;
 
     if (!ebp.panelChart) {
-      return new ChartConfig(config);
+      // The chart component (ViewChild) hasn't been resolved yet - this races against
+      // Angular's own change detection right after a panel is created/duplicated and
+      // savePanel()/runQuery() fires before the view has caught up. There's no live
+      // user edit to read from a component that doesn't exist yet, so fall back to the
+      // config this panel was just rendered with (panelChartConfig.config, the same
+      // object ebp.panelChart.props would alias once resolved) instead of discarding it.
+      return new ChartConfig(ebp.panelChartConfig?.config?.getConfig() ?? config);
     }
 
 
@@ -153,22 +217,10 @@ export const ChartsConfigUtils = {
         semaphoreColor: ebp.panelChart.componentRef ? ebp.panelChart.componentRef.instance.inject?.semaphoreColor : ebp.panelChart.props.config.getConfig()['semaphoreColor']
       };
     } else {
-      // Chart.js
+      // Chart.js family - all sharing the same set of generic visual/behavioral config fields.
       config = {
         chartType: ebp.panelChart.props.chartType,
-        addTrend: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['addTrend'] : false,
-        addComparative: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['addComparative'] : false,
-        showLabels: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showLabels'] : false,
-        showLabelsPercent: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showLabelsPercent'] : false,
-        showPointLines: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showPointLines'] : false,
-        showPredictionLines: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showPredictionLines'] : false,
-        numberOfColumns: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['numberOfColumns'] : null,
-        assignedColors: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['assignedColors'] : [], // o null?
-        chartLegend: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['chartLegend'] ?? true : true,
-        coloredBarsConfig: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['coloredBarsConfig'] : null,
-        showUniqueColors: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showUniqueColors'] : null,
-        uniqueBarColors: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['uniqueBarColors'] : null,
-        showGridLines: ebp.panelChart.props.config && ebp.panelChart.props.config.getConfig() ? ebp.panelChart.props.config.getConfig()['showGridLines'] ?? true : true
+        ...readCustomFields(ebp.panelChart.props.config?.getConfig(), CUSTOM_CHART_CONFIG_FIELDS),
       };
     }
 

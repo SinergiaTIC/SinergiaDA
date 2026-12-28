@@ -62,7 +62,7 @@ import { EdaFilterAndOrComponent } from '../../eda-filter-and-or/eda-filter-and-
 import { TableUtils } from './panel-utils/tables-utils';
 import { QueryUtils } from './panel-utils/query-utils';
 import { EbpUtils } from './panel-utils/ebp-utils';
-import { ChartsConfigUtils } from './panel-utils/charts-config-utils';
+import { ChartsConfigUtils, CUSTOM_CHART_CONFIG_FIELDS, readCustomFields } from './panel-utils/charts-config-utils';
 import { PanelInteractionUtils } from './panel-utils/panel-interaction-utils';
 import { NavigationUtils } from './panel-utils/navigation-utils';
 
@@ -891,20 +891,12 @@ public tableNodeExpand(event: any): void {
         const content = this.panel.content;
         const output = this.panel.content.query.output;
         PanelInteractionUtils.verifyData(this);
-        const savedConfig = output.styles ? new ChartConfig(output.styles) : new ChartConfig(output.config);
-        // Prefer the live panel config when it still describes this chart: after editing
-        // chart options it is the source of truth, whereas the saved output config may
-        // be stale or incomplete (see onCloseChartProperties).
-        const liveConfig = this.panelChartConfig?.config;
-        const liveMatchesChart = !!liveConfig?.getConfig?.()
-            && this.panelChartConfig?.chartType === content.chart
-            && this.panelChartConfig?.edaChart === content.edaChart;
-        const config = liveMatchesChart ? liveConfig : savedConfig;
+        const config = output.styles ? new ChartConfig(output.styles) : new ChartConfig(output.config);
         // If using styles (legacy), carry over coloredBarsConfig from output.config
-        if (!liveMatchesChart && output.styles && output.config?.coloredBarsConfig) {
+        if (output.styles && output.config?.coloredBarsConfig) {
             (config.getConfig() as any)['coloredBarsConfig'] = output.config.coloredBarsConfig;
         }
-        if (!liveMatchesChart && output.config?.showUniqueColors != null) {
+        if (output.config?.showUniqueColors != null) {
             (config.getConfig() as any)['showUniqueColors'] = output.config.showUniqueColors;
             (config.getConfig() as any)['uniqueBarColors'] = output.config.uniqueBarColors ?? [];
         }
@@ -1044,27 +1036,23 @@ public tableNodeExpand(event: any): void {
         if (!_.isEqual(this.display_v.chart, 'no_data') && allow && !allow.ngIf && !allow.tooManyData) {
             const _config = new ChartConfig(ChartsConfigUtils.setVoidChartConfig(type));
 
-            // Preserve assignedColors, coloredBarsConfig, showUniqueColors, and uniqueBarColors before merging.
-            const savedAssignedColors = config && config.getConfig() ? config.getConfig()['assignedColors'] : null;
-            const savedColoredBarsConfig = config && config.getConfig() ? config.getConfig()['coloredBarsConfig'] : null;
-            const savedShowUniqueColors = config && config.getConfig() ? config.getConfig()['showUniqueColors'] : null;
-            const savedUniqueBarColors = config && config.getConfig() ? config.getConfig()['uniqueBarColors'] : null;
+            // Preserve every custom field (same list setConfig() uses to save them) before
+            // merging - setVoidChartConfig() builds a fresh blank config without them, and
+            // _.merge() isn't trusted to carry them over correctly either.
+            const savedCustomFields: Record<string, any> = {};
+            CUSTOM_CHART_CONFIG_FIELDS.forEach(field => {
+                savedCustomFields[field.name] = config && config.getConfig() ? config.getConfig()[field.name] : null;
+            });
 
             _.merge(_config, config||{});
 
-            // Restore assignedColors after merging.
-            if (savedAssignedColors) {
-                _config.getConfig()['assignedColors'] = savedAssignedColors;
-            }
-            // Restore coloredBarsConfig after merging.
-            if (savedColoredBarsConfig) {
-                _config.getConfig()['coloredBarsConfig'] = savedColoredBarsConfig;
-            }
-            // Restore showUniqueColors and uniqueBarColors after merging.
-            if (savedShowUniqueColors != null) {
-                _config.getConfig()['showUniqueColors'] = savedShowUniqueColors;
-                _config.getConfig()['uniqueBarColors'] = savedUniqueBarColors ?? [];
-            }
+            // Restore every custom field after merging.
+            CUSTOM_CHART_CONFIG_FIELDS.forEach(field => {
+                const saved = savedCustomFields[field.name];
+                if (saved != null) {
+                    _config.getConfig()[field.name] = saved;
+                }
+            });
 
             // Ensure that showPredictionLines is propagated to _config (keep the prediction line when switching between chart types).
             if (['line', 'area'].includes(type) && this.graficos.showPredictionLines) {
@@ -1635,18 +1623,18 @@ public tableNodeExpand(event: any): void {
                 properties.chartDataset[0].data = this.graficos.assignedColors.map(element => element.value)
             }
         
-                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, paletteName: this.graficos['paletteName'], chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines, addTrend: this.graficos.addTrend, addComparative: this.graficos.addComparative, showLabels: this.graficos.showLabels, showLabelsPercent: this.graficos.showLabelsPercent, showPointLines: this.graficos.showPointLines, showPredictionLines: this.graficos.showPredictionLines, numberOfColumns: this.graficos.numberOfColumns };
-                const layout =
-                    new ChartConfig(new ChartJsConfig(this.graficos.chartColors, this.graficos.chartType,
-                    this.graficos.addTrend, this.graficos.addComparative, this.graficos.showLabels,
-                    this.graficos.showLabelsPercent, this.graficos.numberOfColumns, this.graficos.assignedColors, this.graficos.showPointLines, this.graficos.showPredictionLines, this.graficos.chartLegend, this.graficos.showGridLines ?? true));
-                if (this.graficos.coloredBarsConfig) {
-                    (layout.getConfig() as any)['coloredBarsConfig'] = this.graficos.coloredBarsConfig;
-                }
-                (layout.getConfig() as any)['showUniqueColors'] = this.graficos.showUniqueColors ?? false;
-                (layout.getConfig() as any)['uniqueBarColors'] = this.graficos.uniqueBarColors ?? [];
-                (layout.getConfig() as any)['showGridLines'] = this.graficos.showGridLines ?? true;
-                (layout.getConfig() as any)['paletteName'] = this.graficos['paletteName'];
+                const configPatch = {
+                    colors: this.graficos.chartColors,
+                    chartType: this.graficos.chartType,
+                    chartLegend: this.graficos.chartLegend,
+                    paletteName: this.graficos['paletteName'],
+                    ...readCustomFields(this.graficos, CUSTOM_CHART_CONFIG_FIELDS),
+                };
+                this.panel.content.query.output.config = {
+                    ...this.panel.content.query.output.config,
+                    ...configPatch,
+                };
+                const layout = new ChartConfig({ ...configPatch });
                 this.renderChart(this.currentQuery, this.chartLabels, this.chartData, this.graficos.chartType, this.graficos.edaChart, layout);
             }
             //not saved alert message
