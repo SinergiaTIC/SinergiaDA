@@ -167,6 +167,18 @@ export class DashboardPage implements OnInit {
   // Effective backend flag (reportReadGrantEnabled in the getDashboard response): the
   // read-grant UI is only shown when the feature is enabled in both app and API.
   public reportReadGrantEnabled: boolean = false;
+
+  /** Opens the read grant dialog from the badge. */
+  public openReadGrant(): void {
+    if (this.sidebar) this.sidebar.isReadGrantDialogVisible = true;
+  }
+
+  /** Admins see a badge when the report has read grants. */
+  public get hasReadGrant(): boolean {
+    if (!ENABLE_REPORT_READ_GRANT || !this.reportReadGrantEnabled || !this.userService.isAdmin) return false;
+    const grant = this.dashboard?.config?.sdaReadGrant;
+    return Array.isArray(grant) ? grant.length > 0 : !!grant;
+  }
   public refreshTime: number;
   public clickFiltersEnabled: boolean = true;
   public stopRefresh: boolean = false;

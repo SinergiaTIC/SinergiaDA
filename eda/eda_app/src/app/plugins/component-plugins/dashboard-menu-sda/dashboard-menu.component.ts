@@ -81,6 +81,7 @@ export class DashboardMenuSdaComponent implements OnInit, OnDestroy, DoCheck {
   public tooltipEditStyles = $localize`:@@tooltipEditStyles:Cambiar los estilos visuales del informe`;
   public tooltipPrivacy = $localize`:@@tooltipPrivacy:Configurar quién puede ver el informe`;
   public tooltipTag = $localize`:@@tooltipTag:Añadir o editar etiquetas del informe`;
+  public tooltipReadGrant = $localize`:@@tooltipReadGrant:Conceder a usuarios o grupos permiso de lectura sobre las tablas o columnas de este informe, sin cambiar los permisos del modelo`;
   public tooltipPanelLock = $localize`:@@tooltipPanelLock:Bloquear o desbloquear el movimiento y redimensionado de los paneles`;
   public tooltipPrivateEdition = $localize`:@@tooltipPrivateEdition:Permitir que solo el propietario edite el informe`;
   public secondsToRefreshPlaceholder = $localize`:@@secondsToRefresh:Segundos para refrescar`;
@@ -804,8 +805,9 @@ styleClass: "text-gray-500 italic",
           command: () => { const s = sidebar(); if (s) s.isVisibleModalVisible = true; hide(); }
         },
         {
-          label: $localize`:@@dashboardSidebarReadGrant:Permisos de lectura adicionales`,
-          icon: "pi pi-key",
+          label: $localize`:@@dashboardSidebarReadGrant:Permisos adicionales`,
+          icon: "pi pi-users",
+          tooltip: this.tooltipReadGrant,
           visible: ENABLE_REPORT_READ_GRANT && this.dashboard?.reportReadGrantEnabled === true && this.isAdmin() && this.can('edit'),
           command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
         },

@@ -1172,5 +1172,97 @@
       <target>Permet que només el propietari editi l'informe</target>
     </trans-unit>
 </body>
+    <trans-unit id="dashboardSidebarReadGrant" datatype="html">
+      <source>Permisos adicionales</source>
+      <target>Permisos addicionals</target>
+    </trans-unit>
+    <trans-unit id="tooltipReadGrant" datatype="html">
+      <source>Conceder a usuarios o grupos permiso de lectura sobre las tablas o columnas de este informe, sin cambiar los permisos del modelo</source>
+      <target>Concedir a usuaris o grups permís de lectura sobre les taules o columnes d'aquest informe, sense canviar els permisos del model</target>
+    </trans-unit>
+    <trans-unit id="readGrantHeader" datatype="html">
+      <source>Permisos de lectura adicionales</source>
+      <target>Permisos de lectura addicionals</target>
+    </trans-unit>
+    <trans-unit id="readGrantInfo" datatype="html">
+      <source>Los usuarios o grupos seleccionados podrán leer los datos indicados en este informe, aunque no tengan acceso a esas tablas. Solo lectura. El resto de restricciones se mantiene.</source>
+      <target>Els usuaris o grups seleccionats podran llegir les dades indicades en aquest informe, encara que no tinguin accés a aquestes taules. Només lectura. La resta de restriccions es manté.</target>
+    </trans-unit>
+    <trans-unit id="readGrantUsers" datatype="html">
+      <source>Usuarios</source>
+      <target>Usuaris</target>
+    </trans-unit>
+    <trans-unit id="readGrantSelectUsers" datatype="html">
+      <source>Selecciona usuarios</source>
+      <target>Selecciona usuaris</target>
+    </trans-unit>
+    <trans-unit id="readGrantGroups" datatype="html">
+      <source>Grupos</source>
+      <target>Grups</target>
+    </trans-unit>
+    <trans-unit id="readGrantSelectGroups" datatype="html">
+      <source>Selecciona grupos</source>
+      <target>Selecciona grups</target>
+    </trans-unit>
+    <trans-unit id="readGrantAllTables" datatype="html">
+      <source>Tablas completas (todas sus columnas)</source>
+      <target>Taules completes (totes les seves columnes)</target>
+    </trans-unit>
+    <trans-unit id="readGrantSelectTables" datatype="html">
+      <source>Selecciona tablas</source>
+      <target>Selecciona taules</target>
+    </trans-unit>
+    <trans-unit id="readGrantAddEntry" datatype="html">
+      <source>Añadir permiso</source>
+      <target>Afegeix permís</target>
+    </trans-unit>
+    <trans-unit id="readGrantRemoveEntry" datatype="html">
+      <source>Quitar</source>
+      <target>Elimina</target>
+    </trans-unit>
+    <trans-unit id="readGrantEntriesTitle" datatype="html">
+      <source>Permisos añadidos</source>
+      <target>Permisos afegits</target>
+    </trans-unit>
+    <trans-unit id="readGrantNoEntries" datatype="html">
+      <source>Todavía no has añadido ningún permiso.</source>
+      <target>Encara no has afegit cap permís.</target>
+    </trans-unit>
+    <trans-unit id="readGrantEntryUsers" datatype="html">
+      <source>Usuarios:</source>
+      <target>Usuaris:</target>
+    </trans-unit>
+    <trans-unit id="readGrantEntryGroups" datatype="html">
+      <source>Grupos:</source>
+      <target>Grups:</target>
+    </trans-unit>
+    <trans-unit id="readGrantEntryTables" datatype="html">
+      <source>Tablas:</source>
+      <target>Taules:</target>
+    </trans-unit>
+    <trans-unit id="readGrantEntryColumns" datatype="html">
+      <source>Columnas:</source>
+      <target>Columnes:</target>
+    </trans-unit>
+    <trans-unit id="readGrantBadge" datatype="html">
+      <source>Permisos adicionales</source>
+      <target>Permisos addicionals</target>
+    </trans-unit>
+    <trans-unit id="readGrantBadgeTooltip" datatype="html">
+      <source>Este informe tiene permisos adicionales de lectura</source>
+      <target>Aquest informe té permisos addicionals de lectura</target>
+    </trans-unit>
+    <trans-unit id="readGrantUseReportTables" datatype="html">
+      <source>Usar las tablas de este informe</source>
+      <target>Usar les taules d'aquest informe</target>
+    </trans-unit>
+    <trans-unit id="readGrantColumns" datatype="html">
+      <source>Columnas concretas</source>
+      <target>Columnes concretes</target>
+    </trans-unit>
+    <trans-unit id="readGrantSelectColumns" datatype="html">
+      <source>Selecciona columnas</source>
+      <target>Selecciona columnes</target>
+    </trans-unit>
   </file>
 </xliff>

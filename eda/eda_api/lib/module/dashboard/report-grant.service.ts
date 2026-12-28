@@ -8,7 +8,7 @@ const ANONYMOUS_USER = '135792467811111111111112'
 const ALL_COLUMNS = '*'
 
 /**
- * Per-report read grant (config.sdaReadGrant).
+ * One read grant entry of a report (config.sdaReadGrant is a list of them).
  * Grants access to the listed columns for the listed users/groups,
  * without bypassing the rest of the model restrictions.
  */
@@ -50,7 +50,16 @@ export class ReportGrantService {
     }
   }
 
-  /** Returns the user's grant for that report, or null when it does not apply. Always read from the database. */
+  /** Grant entries of a report. A single object (legacy format) is read as one entry. */
+  static entries(grant: any): ReportGrantConfig[] {
+    if (Array.isArray(grant)) return grant.filter(g => g && typeof g === 'object')
+    return grant && typeof grant === 'object' ? [grant] : []
+  }
+
+  /**
+   * Returns the user's grant for that report, or null when it does not apply. Always read from the database.
+   * Entries are cumulative: the result is the union of every entry that applies to the user, and a full table ('*') wins over single columns.
+   */
   static async resolve(dashboardId: any, user: any): Promise<ReportGrant | null> {
     if (!ReportGrantService.isEnabled() || !user || ReportGrantService.isPrivileged(user)) return null
     // The id arrives as a string from the client; an ObjectId is also accepted. Any other
@@ -61,26 +70,29 @@ export class ReportGrantService {
       : (dashboardId?._bsontype === 'ObjectId' ? dashboardId.toString() : null)
     if (!id) return null
 
-    let grant: ReportGrantConfig | undefined
+    let grants: ReportGrantConfig[]
     try {
       const dashboard: any = await Dashboard.findById(id, 'config.sdaReadGrant').exec()
-      grant = dashboard?.config?.sdaReadGrant
+      grants = ReportGrantService.entries(dashboard?.config?.sdaReadGrant)
     } catch {
       return null
     }
-    if (!grant) return null
 
     const userId = user._id.toString()
     const userRoles = (user.role || []).map(String)
-    const isGranted =
-      (grant.users || []).map(String).includes(userId) ||
-      (grant.groups || []).map(String).some(g => userRoles.includes(g))
-    if (!isGranted) return null
-
     const result: ReportGrant = new Map()
-    ;(grant.tables || []).forEach(t => {
-      const columns = (t.columns || []).map(String)
-      if (t.table && columns.length > 0) result.set(t.table, new Set(columns))
+    grants.forEach(grant => {
+      const isGranted =
+        (grant.users || []).map(String).includes(userId) ||
+        (grant.groups || []).map(String).some(g => userRoles.includes(g))
+      if (!isGranted) return
+      ;(grant.tables || []).forEach(t => {
+        const columns = (t.columns || []).map(String)
+        if (!t.table || columns.length === 0) return
+        const merged = result.get(t.table) || new Set<string>()
+        columns.forEach(c => merged.add(c))
+        result.set(t.table, merged)
+      })
     })
     // With no granted tables/columns there is no effective grant (e.g. user listed but
     // with no tables in the report): no check must be bypassed.

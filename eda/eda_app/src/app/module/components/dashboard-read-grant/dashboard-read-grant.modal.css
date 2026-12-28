@@ -6,3 +6,11 @@
   border-color: var(--corporate-primary);
   box-shadow: 0 0 0 2px rgba(var(--corporate-primary-rgb), 0.15);
 }
+
+.corporate-link {
+  color: var(--corporate-primary);
+}
+
+.corporate-link:hover {
+  opacity: 0.8;
+}

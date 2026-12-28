@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
+import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { GroupService, UserService } from "@eda/services/service.index";
 import { SharedModule } from "@eda/shared/shared.module";
@@ -9,10 +10,17 @@ import { DashboardPage } from "../../pages/dashboard/dashboard.page";
 const SEPARATOR = '::';
 const ALL_COLUMNS = '*';
 
+interface ReadGrantEntry {
+  users: any[];
+  groups: any[];
+  tables: string[];
+  columns: string[];
+}
+
 @Component({
   selector: 'app-dashboard-read-grant',
   standalone: true,
-  imports: [SharedModule, FormsModule, MultiSelectModule, EdaDialog2Component],
+  imports: [CommonModule, SharedModule, FormsModule, MultiSelectModule, EdaDialog2Component],
   templateUrl: './dashboard-read-grant.modal.html',
   styleUrls: ['./dashboard-read-grant.modal.css'],
 })
@@ -27,10 +35,8 @@ export class DashboardReadGrantModal implements OnInit {
   public tables: any[] = [];
   public columns: any[] = [];
 
-  public selectedUsers: any[] = [];
-  public selectedGroups: any[] = [];
-  public selectedTables: string[] = [];
-  public selectedColumns: string[] = [];
+  public entries: ReadGrantEntry[] = [];
+  public draft: ReadGrantEntry = this.emptyEntry();
 
   constructor(private userService: UserService, private groupService: GroupService) { }
 
@@ -56,20 +62,46 @@ export class DashboardReadGrantModal implements OnInit {
       }))
     );
 
-    this.loadGrant(this.dashboard.dashboard.config?.sdaReadGrant);
+    this.loadGrants(this.dashboard.dashboard.config?.sdaReadGrant);
   }
 
-  private loadGrant(grant: any) {
-    this.selectedUsers = grant?.users || [];
-    this.selectedGroups = grant?.groups || [];
-    this.selectedTables = (grant?.tables || []).filter((t: any) => t.columns?.includes(ALL_COLUMNS)).map((t: any) => t.table);
-    this.selectedColumns = (grant?.tables || []).flatMap((t: any) =>
-      (t.columns || []).filter((c: string) => c !== ALL_COLUMNS).map((c: string) => `${t.table}${SEPARATOR}${c}`)
-    );
+  private loadGrants(grants: any) {
+    const list = Array.isArray(grants) ? grants : (grants ? [grants] : []);
+    this.entries = list.map((grant: any) => ({
+      users: grant?.users || [],
+      groups: grant?.groups || [],
+      tables: (grant?.tables || []).filter((t: any) => t.columns?.includes(ALL_COLUMNS)).map((t: any) => t.table),
+      columns: (grant?.tables || []).flatMap((t: any) =>
+        (t.columns || []).filter((c: string) => c !== ALL_COLUMNS).map((c: string) => `${t.table}${SEPARATOR}${c}`)
+      ),
+    }));
   }
 
-  /** Selects, as full tables, the tables used by the report panels. */
-  public selectReportTables(): void {
+  private emptyEntry(): ReadGrantEntry {
+    return { users: [], groups: [], tables: [], columns: [] };
+  }
+
+  /** Moves the draft selection into the list of added entries. */
+  public addEntry(): void {
+    if (!this.isComplete(this.draft)) return;
+    this.entries.push(this.draft);
+    this.draft = this.emptyEntry();
+  }
+
+  public canAdd(): boolean {
+    return this.isComplete(this.draft);
+  }
+
+  public labelsOf(options: any[], values: string[]): string {
+    return values.map(value => options.find(option => option.value === value)?.label || value).join(', ');
+  }
+
+  public removeEntry(index: number): void {
+    this.entries.splice(index, 1);
+  }
+
+  /** Sets, as full tables, the tables used by the report panels. */
+  public selectReportTables(entry: ReadGrantEntry = this.draft): void {
     const used = new Set<string>();
     const knownTables = new Set<string>(this.tables.map((t: any) => t.value));
     (this.dashboard.dashboard.config?.panel || []).forEach((panel: any) => {
@@ -90,22 +122,25 @@ export class DashboardReadGrantModal implements OnInit {
         });
       }
     });
-    this.selectedTables = Array.from(used);
+    entry.tables = Array.from(used);
   }
 
   public buildGrant() {
-    const tables = new Map<string, string[]>();
-    this.selectedTables.forEach(table => tables.set(table, [ALL_COLUMNS]));
-    this.selectedColumns.forEach(value => {
-      const [table, column] = value.split(SEPARATOR);
-      if (tables.get(table)?.[0] === ALL_COLUMNS) return;
-      tables.set(table, [...(tables.get(table) || []), column]);
-    });
-    return {
-      users: this.selectedUsers,
-      groups: this.selectedGroups,
-      tables: Array.from(tables.entries()).map(([table, columns]) => ({ table, columns })),
-    };
+    return this.entries
+      .map(entry => {
+        const tables = new Map<string, string[]>();
+        entry.tables.forEach(table => tables.set(table, [ALL_COLUMNS]));
+        entry.columns.forEach(value => {
+          const [table, column] = value.split(SEPARATOR);
+          if (tables.get(table)?.[0] === ALL_COLUMNS) return;
+          tables.set(table, [...(tables.get(table) || []), column]);
+        });
+        return {
+          users: entry.users,
+          groups: entry.groups,
+          tables: Array.from(tables.entries()).map(([table, columns]) => ({ table, columns })),
+        };
+      });
   }
 
   public onApply(): void {
@@ -118,5 +153,10 @@ export class DashboardReadGrantModal implements OnInit {
 
   public disableApply(): boolean {
     return false;
+  }
+
+  /** An entry applies only when it has someone to grant to and at least one table or column. */
+  private isComplete(entry: ReadGrantEntry): boolean {
+    return (entry.users.length > 0 || entry.groups.length > 0) && (entry.tables.length > 0 || entry.columns.length > 0);
   }
 }
