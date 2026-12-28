@@ -891,12 +891,20 @@ public tableNodeExpand(event: any): void {
         const content = this.panel.content;
         const output = this.panel.content.query.output;
         PanelInteractionUtils.verifyData(this);
-        const config = output.styles ? new ChartConfig(output.styles) : new ChartConfig(output.config);
+        const savedConfig = output.styles ? new ChartConfig(output.styles) : new ChartConfig(output.config);
+        // Prefer the live panel config when it still describes this chart: after editing
+        // chart options it is the source of truth, whereas the saved output config may
+        // be stale or incomplete (see onCloseChartProperties).
+        const liveConfig = this.panelChartConfig?.config;
+        const liveMatchesChart = !!liveConfig?.getConfig?.()
+            && this.panelChartConfig?.chartType === content.chart
+            && this.panelChartConfig?.edaChart === content.edaChart;
+        const config = liveMatchesChart ? liveConfig : savedConfig;
         // If using styles (legacy), carry over coloredBarsConfig from output.config
-        if (output.styles && output.config?.coloredBarsConfig) {
+        if (!liveMatchesChart && output.styles && output.config?.coloredBarsConfig) {
             (config.getConfig() as any)['coloredBarsConfig'] = output.config.coloredBarsConfig;
         }
-        if (output.config?.showUniqueColors != null) {
+        if (!liveMatchesChart && output.config?.showUniqueColors != null) {
             (config.getConfig() as any)['showUniqueColors'] = output.config.showUniqueColors;
             (config.getConfig() as any)['uniqueBarColors'] = output.config.uniqueBarColors ?? [];
         }
@@ -1627,7 +1635,7 @@ public tableNodeExpand(event: any): void {
                 properties.chartDataset[0].data = this.graficos.assignedColors.map(element => element.value)
             }
         
-                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, paletteName: this.graficos['paletteName'], chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines };
+                this.panel.content.query.output.config = { colors: this.graficos.chartColors, chartType: this.graficos.chartType, assignedColors: this.graficos.assignedColors, paletteName: this.graficos['paletteName'], chartLegend: this.graficos.chartLegend, coloredBarsConfig: this.graficos.coloredBarsConfig, showUniqueColors: this.graficos.showUniqueColors, uniqueBarColors: this.graficos.uniqueBarColors, showGridLines: this.graficos.showGridLines, addTrend: this.graficos.addTrend, addComparative: this.graficos.addComparative, showLabels: this.graficos.showLabels, showLabelsPercent: this.graficos.showLabelsPercent, showPointLines: this.graficos.showPointLines, showPredictionLines: this.graficos.showPredictionLines, numberOfColumns: this.graficos.numberOfColumns };
                 const layout =
                     new ChartConfig(new ChartJsConfig(this.graficos.chartColors, this.graficos.chartType,
                     this.graficos.addTrend, this.graficos.addComparative, this.graficos.showLabels,
