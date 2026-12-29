@@ -44,7 +44,7 @@ export class MapUtilsService extends ApiService {
   public auxZoom: number = null;
   // Marker layers per map instance: the main map and dialog previews must not
   // share groups, or rendering on one map steals the labels from the other
-  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup; spiderGroup: L.LayerGroup }>();
+  private mapMarkerGroups = new WeakMap<L.Map, { layerGroup: L.LayerGroup; labelGroup: L.LayerGroup; spiderGroup: L.LayerGroup; activeSpiderRestore?: () => void }>();
 
   constructor(protected http: HttpClient, private _sanitizer: DomSanitizer) {
     super(http);
@@ -358,8 +358,14 @@ export class MapUtilsService extends ApiService {
     const members: Array<any> = cluster._clusterMembers || [];
     if (!groups || members.length === 0) return;
     // Manual expansion replaces any previous one; the automatic one (no cluster
-    // marker) accumulates every cluster of the current render
-    if (circle) groups.spiderGroup.clearLayers();
+    // marker) accumulates every cluster of the current render. Restore whichever
+    // cluster was manually spiderfied before, or its circle/label would stay
+    // hidden forever: spiderGroup is shared, so clearing it to draw this one
+    // would wipe its rings without ever bringing its own circle back.
+    if (circle) {
+      groups.activeSpiderRestore?.();
+      groups.spiderGroup.clearLayers();
+    }
 
     const centerLatLng = L.latLng(parseFloat(cluster[1]), parseFloat(cluster[0]));
     const center = map.latLngToContainerPoint(centerLatLng);
@@ -443,11 +449,17 @@ export class MapUtilsService extends ApiService {
     groups.layerGroup.removeLayer(circle);
     if (clusterLabel) groups.labelGroup.removeLayer(clusterLabel);
 
+    const restore = () => {
+      groups.layerGroup.addLayer(circle);
+      if (clusterLabel) groups.labelGroup.addLayer(clusterLabel);
+      groups.activeSpiderRestore = undefined;
+    };
+    groups.activeSpiderRestore = restore;
+
     // Any pan or zoom brings the members back to the cluster's real position
     map.once("movestart zoomstart", () => {
       groups.spiderGroup.clearLayers();
-      groups.layerGroup.addLayer(circle);
-      if (clusterLabel) groups.labelGroup.addLayer(clusterLabel);
+      restore();
     });
   };
 
