@@ -716,6 +716,7 @@ export class DashboardPage implements OnInit {
     let valor = this.getBottomMostItem();
     const rowHeight = this.gridsterOptions.fixedRowHeight || 150;
     this.height = valor !== undefined ? (valor.y + valor.rows + 4) * rowHeight + 150 : 750;
+    this.dashboardService.setNotSaved(true);
     this.cdr.detectChanges();
     this.stylesProviderService.loadedPanels--;
   }
