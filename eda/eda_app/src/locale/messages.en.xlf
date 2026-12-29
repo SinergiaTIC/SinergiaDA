@@ -3793,6 +3793,14 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Muestra u oculta las líneas guía del gráfico</source>
         <target>Show or hide chart grid lines</target>
       </trans-unit>
+      <trans-unit id="showAsPie">
+        <source>Mostrar como quesito</source>
+        <target>Show as full pie chart</target>
+      </trans-unit>
+      <trans-unit id="showAsPieOptionDescription">
+        <source>Muestra el gráfico de tipo donut como quesito, sin hueco central</source>
+        <target>Shows the chart as a full pie, without the center hole</target>
+      </trans-unit>
       <trans-unit id="histogramColum">
         <source>Columnas</source>
         <target>Columns</target>

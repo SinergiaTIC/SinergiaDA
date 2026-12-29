@@ -310,6 +310,10 @@ export class PanelChartComponent implements OnInit, OnChanges, OnDestroy {
             dataDescription.otherColumns, manySeries, isstacked, this.getDimensions(), this.props.linkedDashboardProps,
             minMax, styles, cfg.showLabels, cfg.showLabelsPercent, cfg.showPointLines, cfg.showPredictionLines, cfg.numberOfColumns, this.props.edaChart, ticksOptions, false, cfg.showGridLines ?? true, this.styleProviderService);
 
+        if (this.props.chartType === 'doughnut' && cfg.showAsPie === true) {
+            config.chartOptions.cutout = 0;
+        }
+
         if (cfg.showPredictionLines === true && chartData[1]?.length > 0){
             this._hideConnectingDot(chartData);
         }
