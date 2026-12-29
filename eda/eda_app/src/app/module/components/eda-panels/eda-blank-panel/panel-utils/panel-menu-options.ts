@@ -4,6 +4,7 @@ import * as _ from 'lodash';
 
 import { EdaContextMenuItem, EdaDialogController, EdaDialogCloseEvent } from "@eda/shared/components/shared-components.index";
 import { SHOW_LOCK_IN_PANEL_HEADER } from '@eda/configs/customizable/customizable_merged';
+import { getVisualizationPlugin } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
 
 export const PanelOptions = {
   editQuery: (panelComponent: EdaBlankPanelComponent) => {
@@ -216,6 +217,22 @@ export const PanelOptions = {
               close: (event, response) => { panelComponent.onCloseKnobProperties(event, response) }
             });
 
+          }
+          else {
+            // Visualization plugins open their own config dialog through a generic host.
+            const plugin = getVisualizationPlugin(panelComponent.graficos.chartType);
+            if (plugin?.configDialog) {
+              panelComponent.contextMenu.hideContextMenu();
+              panelComponent.pluginDialogComponent = plugin.configDialog;
+              panelComponent.pluginDialogController = new EdaDialogController({
+                params: {
+                  panelID: _.get(panelComponent.panel, 'id'),
+                  panelChart: panelComponent.panelChartConfig,
+                  instance: panelComponent.panelChart.componentRef?.instance
+                },
+                close: (event, response) => { panelComponent.onClosePluginProperties(event, response) }
+              });
+            }
           }
 
 

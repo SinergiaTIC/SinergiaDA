@@ -1,3 +1,5 @@
+import { getVisualizationPlugin, getVisualizationPluginDescription } from '@eda/plugins/visualization-plugins/visualization-plugin-lookup';
+
 export const EbpUtils = {
 
   getOptionDescription: (value: string): string => {
@@ -111,11 +113,17 @@ export const EbpUtils = {
         break;
     }
 
+    const plugin = getVisualizationPlugin(value);
+    if (plugin) return getVisualizationPluginDescription(plugin);
+
     return description;
   },
 
   /** ICONOS PARA LOS TIPOS DE GRÁCIFOS  ICON ICONS */
   getOptionIcon: (value: string): string => {
+
+    const plugin = getVisualizationPlugin(value);
+    if (plugin) return plugin.icon || 'insights';
 
     let description = '';
 
