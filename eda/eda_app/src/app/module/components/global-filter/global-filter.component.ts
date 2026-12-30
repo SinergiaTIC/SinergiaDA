@@ -1192,6 +1192,39 @@ export class GlobalFilterComponent implements OnInit {
         this.setGlobalFilterItems(filter);
     }
 
+    /**
+     * Clears the selected values of every report filter, using the same paths as the manual
+     * per-filter clear/trash actions, and refreshes the panels afterwards.
+     * Returns whether any filter actually held values.
+     */
+    public clearAllFilterValues(): boolean {
+        let cleared = false;
+
+        for (const filter of this.globalFilters || []) {
+            if (filter.isdeleted) continue;
+
+            const isDate = this.getFilterType(filter) === 'date';
+            const hasValues = (filter.selectedItems?.length ?? 0) > 0
+                || (filter.selectedIdValues?.length ?? 0) > 0
+                || (isDate && (!!filter.selectedRange || !!filter.dynamicValue || !!filter.dateFilterType));
+            if (!hasValues) continue;
+
+            cleared = true;
+            if (filter.selectedIdValues) filter.selectedIdValues = [];
+            if (isDate) {
+                this.processPickerEvent({ dates: null, range: null, operator: null }, filter);
+            } else {
+                this.removeAllFilterItems(filter);
+            }
+        }
+
+        if (cleared) {
+            this.cdr.detectChanges();
+            this.dashboard.refreshPanels();
+        }
+        return cleared;
+    }
+
     public onSingleSelectChange(filter: any): void {
         if (filter.selectedItems?.length > 1) {
             filter.selectedItems = [filter.selectedItems[filter.selectedItems.length - 1]];

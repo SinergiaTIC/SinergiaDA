@@ -997,9 +997,14 @@ styleClass: "text-gray-500 italic",
     if (!config) return;
     const enabled = !isDependentFiltersEnabled(config);
     config.dependentFilters = enabled;
+    // Values picked while dependent filters were off may be incompatible with each
+    // other, so activating the setting starts from empty filters.
+    const cleared = enabled ? !!this.dashboard?.globalFilter?.clearAllFilterValues?.() : false;
     this.dashboardService.setNotSaved(true);
     this.alertService.addSuccess(enabled
-      ? $localize`:@@dependentFiltersActivated:Filtros dependientes activados`
+      ? cleared
+        ? $localize`:@@dependentFiltersActivatedCleared:Filtros dependientes activados. Se han vaciado los filtros del informe`
+        : $localize`:@@dependentFiltersActivated:Filtros dependientes activados`
       : $localize`:@@dependentFiltersDeactivated:Filtros dependientes desactivados`);
     this.buildMoreMenu();
     this.moreMenu?.hide();

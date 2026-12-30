@@ -5543,6 +5543,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Filtros dependientes desactivados</source>
         <target>Filtros dependientes desactivados</target>
       </trans-unit>
+      <trans-unit id="dependentFiltersActivatedCleared">
+        <source>Filtros dependientes activados. Se han vaciado los filtros del informe</source>
+        <target>Filtros dependientes activados. Se han vaciado los filtros del informe</target>
+      </trans-unit>
       <trans-unit id="newTitlePanel">
         <source>Titulo Panel</source>
         <target>Panel de título</target>
