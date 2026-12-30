@@ -4,6 +4,7 @@ import { AlertService, DashboardService, GroupService, IGroup, SidebarService, S
 import { SelectItem } from "primeng/api";
 import { CreateDashboardService } from "@eda/services/utils/create-dashboard.service";
 import { SharedModule } from "@eda/shared/shared.module";
+import { ENABLE_PREFILTER_OPTION_IN_REPORTS } from "@eda/configs/customizable/customizable_merged";
 import { DropdownModule } from "primeng/dropdown";
 import { ButtonModule } from "primeng/button";
 import { MultiSelectModule } from "primeng/multiselect";
@@ -123,6 +124,7 @@ export class CreateDashboardComponent implements OnInit {
                     tag: null, 
                     refreshTime:null, 
                     clickFiltersEnabled:true, 
+                    dependentFilters: ENABLE_PREFILTER_OPTION_IN_REPORTS,
                     styles: this.stylesProviderService.generateDefaultStyles(),
                     external: null
                 },

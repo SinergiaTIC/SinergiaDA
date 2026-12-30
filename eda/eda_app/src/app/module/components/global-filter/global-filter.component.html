@@ -11,6 +11,9 @@
     <i class="pi pi-filter"></i>
     <span i18n="@@filtrarH4">Filtrar</span>
   </button>
+  @if (isDependentFiltersOn) {
+    <i class="pi pi-link dependent-filters-icon" [pTooltip]="tooltipDependentFilters" tooltipPosition="top" aria-hidden="true"></i>
+  }
   }
 
     <!-- Main container with scroll -->
@@ -83,7 +86,7 @@
                 (mouseenter)="showFilterTooltip($event, opSingle, filter)"
                 (mouseleave)="hideFilterTooltip(opSingle)"
                 (onClick)="hideFilterTooltip(opSingle)"
-                (onPanelShow)="setDropdownOpen(true)"
+                (onPanelShow)="setDropdownOpen(true, filter)"
                 (onPanelHide)="setDropdownOpen(false)">
               </p-multiSelect>
               <p-overlayPanel #opSingle appendTo="body">
@@ -131,7 +134,7 @@
                 (mouseenter)="showFilterTooltip($event, op, filter)"
                 (mouseleave)="hideFilterTooltip(op)"
                 (onClick)="hideFilterTooltip(op)"
-                (onPanelShow)="setDropdownOpen(true)"
+                (onPanelShow)="setDropdownOpen(true, filter)"
                 (onPanelHide)="setDropdownOpen(false)">
               </p-multiSelect>
               <p-overlayPanel #op appendTo="body" >

@@ -126,6 +126,17 @@
   transition: box-shadow 0.8s ease, background-color 0.8s ease;
 }
 
+/* Dependent filters indicator: single green link icon next to the "Filtrar" button */
+.dependent-filters-icon {
+  flex-shrink: 0;
+  align-self: flex-start;
+  /* Centred on the inputs (not on the button), lowered to match the rendered input row */
+  margin-top: 2.5875rem;
+  font-size: 1.2rem;
+  color: #16a34a;
+  cursor: help;
+}
+
 /* Tooltip that appears above the filter when highlighting is active */
 .filter-hover-tooltip {
   position: absolute;

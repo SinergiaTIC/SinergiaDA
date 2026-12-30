@@ -2,6 +2,7 @@ import { CdkDragDrop, moveItemInArray } from "@angular/cdk/drag-drop";
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from "@angular/core";
 import { EdaPanel } from "@eda/models/model.index";
 import { AlertService, ChartUtilsService, DashboardService, FileUtiles, GlobalFiltersService, QueryBuilderService, StyleProviderService } from "@eda/services/service.index";
+import { isDependentFiltersEnabled } from "@eda/services/api/global-filters.service";
 import { DatePickerConfig } from "@eda/shared/components/date-picker/datePickerConfig";
 import { getDateFilterOperatorLabel, getDateFilterValueLabel } from "@eda/shared/components/date-picker/date-filter-display.util";
 import * as _ from 'lodash';
@@ -199,12 +200,12 @@ export class GlobalFilterDialogComponent implements OnInit, OnDestroy {
             this.globalFilter.selectedColumn = _.cloneDeep(this.globalFilter.selectedTable.columns.find((col: any) => col.column_name == columnName));
 
             this.getColumnsByTable();
+            this.findPanelPathTables();
             if (this.globalFilter.selectedColumn?.column_type === 'date') {
                 this.loadDatesFromFilter();
             } else {
                 this.loadColumnValues();
             }
-            this.findPanelPathTables();
             this.aliasValue = display_name_alias;
         }
         // We retrieve the switch value
@@ -426,6 +427,8 @@ export class GlobalFilterDialogComponent implements OnInit, OnDestroy {
             this.globalFilter.isAutocompleted = false;
         }
 
+        this.findPanelPathTables();
+
         if(!this.globalFilter?.isAutocompleted){
             if (this.globalFilter.selectedColumn.column_type == 'date') {
                 this.loadDatesFromFilter();
@@ -433,8 +436,6 @@ export class GlobalFilterDialogComponent implements OnInit, OnDestroy {
                 this.loadColumnValues();
             }
         }
-        
-        this.findPanelPathTables();
     }
 
     public getColumnsByTable() {
@@ -457,9 +458,10 @@ export class GlobalFilterDialogComponent implements OnInit, OnDestroy {
             panel: '',
             filters: []
         };
+        const selector = this.globalFilterService.assertSelectorQuery(this.globalFilter, this.globalFilterList, this.panels, params, this.globalFilter.selectedColumn, isDependentFiltersEnabled(this.dashboard?.dashboard?.config));
 
         try {
-            const query = this.queryBuilderService.normalQuery([this.globalFilter.selectedColumn], params);
+            const query = this.queryBuilderService.normalQuery([selector.column], selector.params, selector.queryMode);
             const response = await this.dashboardService.executeQuery(query).toPromise();
 
             if (Array.isArray(response) && response.length > 1) {
@@ -912,20 +914,24 @@ public async loadFilterAutoComplete(event: any, filtro: any) {
             queryMode: filtro.queryMode,
             forSelector: true,
             queryLimit: 5000,
-            filters: [{
-                filter_column: filtro.selectedColumn.column_name,
-                filter_column_type: filtro.selectedColumn.column_type,
-                filter_elements: [{ value1: [event.query] }],
-                filter_id: filtro.id,
-                filter_table: filtro.selectedTable?.table_name || '',
-                filter_type: "like",
-                isGlobal: filtro.isGlobal,
-                joins: [],
-            }]
+            filters: [
+                {
+                    filter_column: filtro.selectedColumn.column_name,
+                    filter_column_type: filtro.selectedColumn.column_type,
+                    filter_elements: [{ value1: [event.query] }],
+                    filter_id: filtro.id,
+                    filter_table: filtro.selectedTable?.table_name || '',
+                    filter_type: "like",
+                    isGlobal: filtro.isGlobal,
+                    joins: [],
+                }
+            ]
         };
 
+        const selector = this.globalFilterService.assertSelectorQuery(filtro, this.globalFilterList, this.panels, queryParams, targetColumn, isDependentFiltersEnabled(this.dashboard?.dashboard?.config));
+
         // Build the query
-        const query = this.queryBuilderService.normalQuery([targetColumn], queryParams);
+        const query = this.queryBuilderService.normalQuery([selector.column], selector.params, selector.queryMode);
 
         // Execute the query
         const res = await this.dashboardService.executeQuery(query).toPromise();
