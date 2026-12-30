@@ -16,6 +16,14 @@
             class="w-full max-w-md px-3 py-2 bg-gray-100 rounded-md cursor-auto focus:outline-none focus:ring-2 focus:ring-[#00bcd4]">
           }
         </div>
+        @if (hasReadGrant) {
+          <button type="button" i18n-title="@@readGrantBadgeTooltip" title="Este informe tiene permisos adicionales de lectura"
+            (click)="openReadGrant()"
+            class="self-center mx-2 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200 cursor-pointer">
+            <i class="pi pi-users"></i>
+            <span i18n="@@readGrantBadge">Permisos adicionales</span>
+          </button>
+        }
         @if(!hideWheel){
           @if(menuPlugin){
             <ng-container *ngComponentOutlet="menuPlugin.component; inputs: { dashboard: this }"></ng-container>

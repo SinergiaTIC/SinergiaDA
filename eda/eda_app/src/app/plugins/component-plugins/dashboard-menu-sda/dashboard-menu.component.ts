@@ -9,6 +9,7 @@ import { TooltipModule } from "primeng/tooltip";
 import { EdaPanel, EdaPanelType, EdaTitlePanel, EdaTabsPanel } from "@eda/models/model.index";
 import { FileUtiles, StyleProviderService, DashboardService, AlertService } from "@eda/services/service.index";
 import { DashboardSidebarService } from "@eda/services/shared/dashboard-sidebar.service";
+import { ENABLE_REPORT_READ_GRANT } from "@eda/configs/customizable/customizable_merged";
 import { IconService } from "@eda/services/utils/icons.service";
 // "Acción personalizada" hidden by design decision in SinergiaDA (see buildMoreMenu).
 // Restore together with its menu entry below.
@@ -80,6 +81,7 @@ export class DashboardMenuSdaComponent implements OnInit, OnDestroy, DoCheck {
   public tooltipEditStyles = $localize`:@@tooltipEditStyles:Cambiar los estilos visuales del informe`;
   public tooltipPrivacy = $localize`:@@tooltipPrivacy:Configurar quién puede ver el informe`;
   public tooltipTag = $localize`:@@tooltipTag:Añadir o editar etiquetas del informe`;
+  public tooltipReadGrant = $localize`:@@tooltipReadGrant:Conceder a usuarios o grupos permiso de lectura sobre las tablas o columnas de este informe, sin cambiar los permisos del modelo`;
   public tooltipPanelLock = $localize`:@@tooltipPanelLock:Bloquear o desbloquear el movimiento y redimensionado de los paneles`;
   public tooltipPrivateEdition = $localize`:@@tooltipPrivateEdition:Permitir que solo el propietario edite el informe`;
   public secondsToRefreshPlaceholder = $localize`:@@secondsToRefresh:Segundos para refrescar`;
@@ -803,6 +805,13 @@ styleClass: "text-gray-500 italic",
           command: () => { const s = sidebar(); if (s) s.isVisibleModalVisible = true; hide(); }
         },
         {
+          label: $localize`:@@dashboardSidebarReadGrant:Permisos adicionales`,
+          icon: "pi pi-users",
+          tooltip: this.tooltipReadGrant,
+          visible: ENABLE_REPORT_READ_GRANT && this.dashboard?.reportReadGrantEnabled === true && this.isAdmin() && this.can('edit'),
+          command: () => { const s = sidebar(); if (s) s.isReadGrantDialogVisible = true; hide(); }
+        },
+        {
           label: $localize`:@@addTag:Añadir etiqueta`,
           icon: "pi pi-tag",
           tooltip: this.tooltipTag,
@@ -1024,7 +1033,7 @@ styleClass: "text-gray-500 italic",
     const imProperty = userId === this.dashboard.dashboard.user;
     const isObserver = (user.role || []).includes(this.OBSERVER_ID);
     const onlyIcanEdit = this.dashboard.dashboard.config.onlyIcanEdit ?? true;
-    return userId === this.ANONIM_ID || (!onlyIcanEdit && !imProperty) || isObserver;
+    return userId === this.ANONIM_ID || (!onlyIcanEdit && !imProperty) || isObserver || this.dashboard?.readGrantReadOnly === true;
   }
 
   public isEditableCheck(): boolean {
@@ -1033,7 +1042,7 @@ styleClass: "text-gray-500 italic",
     const userId = user._id;
     const isAdmin = (user.role || []).includes(this.ADMIN_ID);
     const imProperty = userId === this.dashboard.dashboard.user;
-    return !this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin;
+    return this.dashboard?.readGrantReadOnly !== true && (!this.dashboard.dashboard.config.onlyIcanEdit || imProperty || isAdmin);
   }
 
   /**

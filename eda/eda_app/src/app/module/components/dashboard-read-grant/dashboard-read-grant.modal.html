@@ -1,0 +1,74 @@
+<eda-dialog2 [display]="true" i18n-header="@@readGrantHeader"
+  header="Permisos adicionales" width="60vw" height="75vh"
+  [disableApply]="disableApply()"
+  (apply)="onApply()"
+  (close)="onClose()"
+  >
+
+<div content class="p-8 bg-gray-50 h-[65vh] overflow-auto">
+    <p i18n="@@readGrantInfo" class="mb-6 text-sm text-gray-600">
+        Los usuarios o grupos seleccionados podrán leer los datos indicados en este informe, aunque no tengan acceso a esas tablas. Solo lectura. El resto de restricciones se mantiene.
+    </p>
+
+    <div class="bg-white shadow-lg rounded-2xl p-6 mb-6">
+        <div class="grid grid-cols-2 gap-8">
+
+            <div class="space-y-4">
+                <h5 i18n="@@readGrantUsers" class="text-lg font-semibold text-gray-800">Usuarios</h5>
+                <p-multiSelect [(ngModel)]="draft.users" [options]="users" optionLabel="label" optionValue="value"
+                    i18n-defaultLabel="@@readGrantSelectUsers" defaultLabel="Selecciona usuarios"
+                    class="flex w-full border border-gray-300 rounded-lg" [maxSelectedLabels]="2" styleClass="w-full">
+                </p-multiSelect>
+            </div>
+
+            <div class="space-y-4">
+                <h5 i18n="@@readGrantGroups" class="text-lg font-semibold text-gray-800">Grupos</h5>
+                <p-multiSelect [(ngModel)]="draft.groups" [options]="groups" optionLabel="label" optionValue="value"
+                    i18n-defaultLabel="@@readGrantSelectGroups" defaultLabel="Selecciona grupos"
+                    class="flex w-full border border-gray-300 rounded-lg" [maxSelectedLabels]="2" styleClass="w-full">
+                </p-multiSelect>
+            </div>
+
+            <div class="space-y-4">
+                <h5 i18n="@@readGrantAllTables" class="text-lg font-semibold text-gray-800">Tablas completas (todas sus columnas)</h5>
+                <p-multiSelect [(ngModel)]="draft.tables" [options]="tables" optionLabel="label" optionValue="value"
+                    [filter]="true" i18n-defaultLabel="@@readGrantSelectTables" defaultLabel="Selecciona tablas"
+                    class="flex w-full border border-gray-300 rounded-lg" [maxSelectedLabels]="2" styleClass="w-full">
+                </p-multiSelect>
+                <button type="button" i18n="@@readGrantUseReportTables" (click)="selectReportTables()"
+                    class="corporate-link text-sm underline">Usar las tablas de este informe</button>
+            </div>
+
+            <div class="space-y-4">
+                <h5 i18n="@@readGrantColumns" class="text-lg font-semibold text-gray-800">Columnas concretas</h5>
+                <p-multiSelect [(ngModel)]="draft.columns" [options]="columns" optionLabel="label" optionValue="value"
+                    [filter]="true" i18n-defaultLabel="@@readGrantSelectColumns" defaultLabel="Selecciona columnas"
+                    class="flex w-full border border-gray-300 rounded-lg" [maxSelectedLabels]="1" styleClass="w-full">
+                </p-multiSelect>
+            </div>
+
+        </div>
+        <div class="flex justify-end mt-6">
+            <button type="button" i18n="@@readGrantAddEntry" (click)="addEntry()" [disabled]="!canAdd()"
+                class="confirm-button">Añadir permiso</button>
+        </div>
+    </div>
+
+    <h5 i18n="@@readGrantEntriesTitle" class="text-lg font-semibold text-gray-800 mb-3">Permisos añadidos</h5>
+    <p *ngIf="entries.length === 0" i18n="@@readGrantNoEntries" class="text-sm text-gray-500">Todavía no has añadido ningún permiso.</p>
+
+    <div *ngFor="let entry of entries; let i = index" class="bg-white shadow rounded-xl p-4 mb-3 flex items-start justify-between gap-4">
+        <div class="text-sm text-gray-800 space-y-1">
+            <div *ngIf="entry.users.length > 0"><span i18n="@@readGrantEntryUsers" class="font-semibold">Usuarios:</span> {{ labelsOf(users, entry.users) }}</div>
+            <div *ngIf="entry.groups.length > 0"><span i18n="@@readGrantEntryGroups" class="font-semibold">Grupos:</span> {{ labelsOf(groups, entry.groups) }}</div>
+            <div *ngIf="entry.tables.length > 0"><span i18n="@@readGrantEntryTables" class="font-semibold">Tablas:</span> {{ labelsOf(tables, entry.tables) }}</div>
+            <div *ngIf="entry.columns.length > 0"><span i18n="@@readGrantEntryColumns" class="font-semibold">Columnas:</span> {{ labelsOf(columns, entry.columns) }}</div>
+        </div>
+        <button type="button" i18n-title="@@readGrantRemoveEntry" title="Quitar" (click)="removeEntry(i)"
+            class="text-gray-500 hover:text-red-600 text-lg leading-none" aria-label="Quitar">
+            <i class="pi pi-times"></i>
+        </button>
+    </div>
+</div>
+
+</eda-dialog2>

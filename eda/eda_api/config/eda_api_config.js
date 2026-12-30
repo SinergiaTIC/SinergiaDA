@@ -28,6 +28,7 @@ module.exports = applyConfigOverwrite('eda_api_config', {
       ENFORCE_PERMISSIONS_ON_LINK_TABLES: true, // true -> closed model strictly follows model_granted_roles, no exceptions (Edalitics). false -> table names matching CLOSED_MODEL_EXEMPT_TABLE_REGEX are never forbidden, regardless of granted roles (Alternative).
       CLOSED_MODEL_EXEMPT_TABLE_REGEX: null, // regular expression (as a string) used when ENFORCE_PERMISSIONS_ON_LINK_TABLES is false.
       AND_PERMISSIONS_WITHIN_TABLE: true, // true -> each permission rule on the same table is ANDed individually (Edalitics). false -> permissions are grouped by table: OR within table, AND across tables (Alternative).
+      ENABLE_REPORT_READ_GRANT: false, // true -> per-report read grant (config.sdaReadGrant) is applied and editable by admins. false -> feature off, grant ignored.
       
     }
   });
