@@ -56,4 +56,16 @@ export class SidebarUserSdaComponent {
     public get hasUser(): boolean {
         return !!this.displayName;
     }
+
+    /** Tooltip of the CRM origin badge. */
+    public readonly crmOriginTooltip = $localize`:@@ssoSessionFromCrm:Login realizado desde SinergiaCRM`;
+
+    /**
+     * Whether the session was opened through the SinergiaCRM SSO. The API marks
+     * it inside the session user, so it survives token refreshes and goes away
+     * on logout (a later local login never inherits the badge).
+     */
+    public get isCrmSession(): boolean {
+        return (this.userService.user as any)?.sso === true;
+    }
 }

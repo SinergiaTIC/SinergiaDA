@@ -8,6 +8,7 @@ import { pushModelToMongo } from "./service/push.Model.to.Mongo";
 import fs from "fs";
 import { CleanModel } from "./service/cleanModel";
 import { insertServerLog } from '../../services/server-log/server-log.service';
+import { syncSsoConfigFromCrm } from '../SsoSinergiaCRM/sso-config-sync';
 
 const sinergiaDatabase = require("../../../config/sinergiacrm.config");
 let mariadbModule: any;
@@ -185,6 +186,17 @@ export class updateModel {
                                           await connection.query("select `key`, `value` from sda_def_config")
                                           .then(async cacheConfigSDA => {
                                             let cache_config_SDA = cacheConfigSDA;
+                                            const ssoSync = syncSsoConfigFromCrm(cache_config_SDA);
+                                            console.timeLog("UpdateModel", `(SSO config: ${ssoSync.status}${ssoSync.detail ? ' - ' + ssoSync.detail : ''})`);
+                                            if (ssoSync.status === 'written') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigWritten', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', 'copied_from_crm_restart_required'));
+                                            } else if (ssoSync.status === 'skipped') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigChecked', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', ssoSync.detail ?? 'skipped'));
+                                            } else if (ssoSync.status === 'incomplete') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigIncomplete', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', ssoSync.detail ?? 'incomplete'));
+                                            } else if (ssoSync.status === 'error') {
+                                              insertServerLog(req, 'error', 'UpdateModelSsoConfigFailed', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', stringifyLogError(ssoSync.detail)));
+                                            }
                                             try {
                                               crm_to_eda = await userAndGroupsToMongo.crm_to_eda_UsersAndGroups(
                                                 users_crm,
