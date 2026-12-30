@@ -173,7 +173,7 @@ html {
   
 
 .custom .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: rgba(255, 255, 255, 0.88) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
     font: 11px ;
     color: #000000  !important;;
     cursor: pointer;
@@ -182,7 +182,7 @@ html {
   }
 
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: rgba(255, 255, 255, 0.88) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
     font: 12px ;
     color: #000000  !important;;
     cursor: pointer;
@@ -196,6 +196,20 @@ html {
     text-align: right;
     margin-top: 2px;
     opacity: 0.85;
+}
+
+/* Hover raise effect for individual map points (.map-point-lift added on mouseover)
+   Both classes keep the scale anchored to the point's own center: without
+   transform-box/transform-origin a scale on a spider point jumps away from the cursor */
+.map-point, .map-point-lift {
+    transition: transform .18s ease, filter .18s ease;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.map-point-lift {
+    transform: scale(1.1);
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 
 

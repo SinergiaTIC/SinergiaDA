@@ -210,14 +210,17 @@ export class MapUtilsService extends ApiService {
         : color;
       const lat = parseFloat(d[0]); // / 1000000 / 2;
       const lon = parseFloat(d[1]); // / 10000;
+      const markerRadius = d._clusterCount ? Math.min(radius * 1.4, 35) : radius;
       const properties = {
         weight: 1,
-        radius: d._clusterCount ? Math.min(radius * 1.4, 35) : radius,
+        radius: markerRadius,
         color: d._clusterCount ? "white" : "black",
         // Dashed border distinguishes clustered points from individual ones
         dashArray: d._clusterCount ? "4 3" : undefined,
         fillColor: fillColor,
         fillOpacity: 0.8,
+        // Individual points get the hover raise CSS (smooth transition)
+        className: d._clusterCount ? undefined : "map-point",
         // Avoid the map's native double-click zoom firing alongside the cluster zoom-in
         bubblingMouseEvents: false,
       };
@@ -233,11 +236,16 @@ export class MapUtilsService extends ApiService {
           [lon, lat] as LatLngExpression,
           properties
         );
-        circle.bindPopup(this.makePopup(d, labels), {
-          className: "custom",
-          autoPan: false,
-        });
+        const popupOptions: any = { className: "custom", autoPan: false };
+        if (!d._clusterCount) {
+          popupOptions.offset = this.getPopupOffset(markerRadius);
+        } else {
+          // Cluster markers do not scale on hover, only their stroke counts
+          popupOptions.offset = this.getPopupOffset(markerRadius, 1, 1);
+        }
+        circle.bindPopup(this.makePopup(d, labels), popupOptions);
         this.bindHoverPopup(circle);
+        if (!d._clusterCount) this.bindHoverLift(circle);
         let clickTimer: any = null;
         let clusterLabel: L.Marker = null;
         circle.on("click", () => {
@@ -338,6 +346,51 @@ export class MapUtilsService extends ApiService {
     });
   };
 
+  // Raise an individual point on hover: white ring, fully opaque fill, slight
+  // growth (CSS class) and a drop shadow
+  private bindHoverLift = (circle: L.CircleMarker): void => {
+    const base = {
+      weight: circle.options.weight,
+      color: circle.options.color,
+      fillOpacity: circle.options.fillOpacity,
+    };
+    const highlight = () => {
+      circle.setStyle({ weight: 2.5, color: "#ffffff", fillOpacity: 1 });
+      circle.getElement()?.classList.add("map-point-lift");
+    };
+    const reset = () => {
+      circle.setStyle(base);
+      circle.getElement()?.classList.remove("map-point-lift");
+    };
+    circle.on("mouseover", highlight);
+    circle.on("mouseout", (e: L.LeafletMouseEvent) => {
+      // Keep the highlight while the pointer moves onto the popup to read it
+      const popupEl = circle.getPopup()?.getElement();
+      const entered = e.originalEvent?.relatedTarget as Node | null;
+      if (popupEl && entered && popupEl.contains(entered)) return;
+      reset();
+    });
+    // Catch-all: the popup can also close while the pointer never re-enters
+    // the point (e.g. leaving the popup straight to an empty map area)
+    circle.getPopup()?.on("remove", reset);
+  };
+
+  // Matches .map-point-lift in style.css: the hovered point is scaled 10% and
+  // its stroke grows to 2.5px
+  private static readonly HOVER_SCALE = 1.1;
+  private static readonly HOVER_STROKE_WIDTH = 2.5;
+
+  // Leaflet leaves a fixed gap between the popup anchor point and the popup
+  // bottom; subtracting the (hovered) outer radius from it lifts the popup so
+  // the tip ends just above the point's top border and the point stays visible
+  private getPopupOffset = (
+    radius: number,
+    scale: number = MapUtilsService.HOVER_SCALE,
+    strokeWidth: number = MapUtilsService.HOVER_STROKE_WIDTH
+  ): [number, number] => {
+    return [0, 8 - (radius + strokeWidth / 2) * scale];
+  };
+
   // Fan out the members of a cluster that zoom cannot separate (identical
   // coordinates or already at max zoom) around its location, as
   // Leaflet.markercluster does when spiderfying at max zoom, so every member
@@ -393,6 +446,9 @@ export class MapUtilsService extends ApiService {
     let ring = 0;
     let capacity = ringCapacity(ring);
     let indexInRing = 0;
+    // Placement is computed first so every leg can be added before every
+    // marker: legs added after a circle would be drawn over it
+    const placed: Array<{ member: any; memberLatLng: L.LatLng; legStart: L.LatLng; radius: number; color: string }> = [];
     for (const member of members) {
       if (indexInRing >= capacity) {
         ring++;
@@ -412,33 +468,57 @@ export class MapUtilsService extends ApiService {
       const legStart = map.containerPointToLatLng(
         center.add(offset.multiplyBy(1 - radius / ringDistance(ring)))
       );
+      placed.push({ member, memberLatLng, legStart, radius, color });
+    }
+
+    // All legs first, in their own pane below the circles, so a line never
+    // renders over a member marker (several clusters can be fanned out in the
+    // same render at max zoom, and DOM order alone would not suffice)
+    if (!map.getPane('spiderLegs')) {
+      map.createPane('spiderLegs');
+      map.getPane('spiderLegs').style.zIndex = '399'; // below overlayPane (400)
+    }
+    for (const p of placed) {
       groups.spiderGroup.addLayer(
-        L.polyline([legStart, centerLatLng], {
-          color: "#333", weight: 2, opacity: 0.9, interactive: false,
+        L.polyline([p.legStart, centerLatLng], {
+          pane: 'spiderLegs',
+          color: "#999", weight: 2, opacity: 0.9, interactive: false,
         })
       );
-      const spider = L.circleMarker(memberLatLng, {
+    }
+
+    // Then the member markers, on top of the legs
+    for (const p of placed) {
+      const spider = L.circleMarker(p.memberLatLng, {
         weight: 1,
-        radius,
+        radius: p.radius,
         color: "black",
-        fillColor: color,
+        fillColor: p.color,
         fillOpacity: 0.8,
+        // Same hover raise CSS as individual points (smooth, centered transition)
+        className: "map-point",
         bubblingMouseEvents: false,
       });
-      spider.bindPopup(this.makePopup(member, labels), { className: "custom", autoPan: false });
+      spider.bindPopup(this.makePopup(p.member, labels), {
+        className: "custom",
+        autoPan: false,
+        // Anchor the tooltip above the point's top edge so it never covers the point
+        offset: this.getPopupOffset(p.radius),
+      });
       this.bindHoverPopup(spider);
-      spider.on("click", () => this.linkDashboard(member[2], linkedDashboardProps));
+      this.bindHoverLift(spider);
+      spider.on("click", () => this.linkDashboard(p.member[2], linkedDashboardProps));
       groups.spiderGroup.addLayer(spider);
 
       // Same overlay text as individual points (initials or compact value)
-      const overlay = this.getPointLabel(member[2]);
-      if (overlay && radius >= 12) {
+      const overlay = this.getPointLabel(p.member[2]);
+      if (overlay && p.radius >= 12) {
         const icon = L.divIcon({
           className: '',
-          html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
+          html: `<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:${this.getContrastColor(p.color)};font-weight:bold;font-size:9px;pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,.5)">${overlay}</span>`,
           iconSize: [0, 0],
         });
-        groups.spiderGroup.addLayer(L.marker(memberLatLng, { icon, interactive: false }));
+        groups.spiderGroup.addLayer(L.marker(p.memberLatLng, { icon, interactive: false }));
       }
     }
     groups.spiderGroup.addTo(map);
