@@ -187,8 +187,13 @@ export class updateModel {
                                           .then(async cacheConfigSDA => {
                                             let cache_config_SDA = cacheConfigSDA;
                                             const ssoSync = syncSsoConfigFromCrm(cache_config_SDA);
+                                            console.timeLog("UpdateModel", `(SSO config: ${ssoSync.status}${ssoSync.detail ? ' - ' + ssoSync.detail : ''})`);
                                             if (ssoSync.status === 'written') {
-                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigWritten', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', 'written_restart_required'));
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigWritten', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', 'copied_from_crm_restart_required'));
+                                            } else if (ssoSync.status === 'skipped') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigChecked', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', ssoSync.detail ?? 'skipped'));
+                                            } else if (ssoSync.status === 'incomplete') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigIncomplete', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', ssoSync.detail ?? 'incomplete'));
                                             } else if (ssoSync.status === 'error') {
                                               insertServerLog(req, 'error', 'UpdateModelSsoConfigFailed', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', stringifyLogError(ssoSync.detail)));
                                             }
