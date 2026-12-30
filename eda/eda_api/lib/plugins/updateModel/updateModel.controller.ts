@@ -8,6 +8,7 @@ import { pushModelToMongo } from "./service/push.Model.to.Mongo";
 import fs from "fs";
 import { CleanModel } from "./service/cleanModel";
 import { insertServerLog } from '../../services/server-log/server-log.service';
+import { syncSsoConfigFromCrm } from '../SsoSinergiaCRM/sso-config-sync';
 
 const sinergiaDatabase = require("../../../config/sinergiacrm.config");
 let mariadbModule: any;
@@ -185,6 +186,12 @@ export class updateModel {
                                           await connection.query("select `key`, `value` from sda_def_config")
                                           .then(async cacheConfigSDA => {
                                             let cache_config_SDA = cacheConfigSDA;
+                                            const ssoSync = syncSsoConfigFromCrm(cache_config_SDA);
+                                            if (ssoSync.status === 'written') {
+                                              insertServerLog(req, 'info', 'UpdateModelSsoConfigWritten', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', 'written_restart_required'));
+                                            } else if (ssoSync.status === 'error') {
+                                              insertServerLog(req, 'error', 'UpdateModelSsoConfigFailed', getUpdateModelActor(req), buildUpdateModelLogType('sso_config', stringifyLogError(ssoSync.detail)));
+                                            }
                                             try {
                                               crm_to_eda = await userAndGroupsToMongo.crm_to_eda_UsersAndGroups(
                                                 users_crm,
