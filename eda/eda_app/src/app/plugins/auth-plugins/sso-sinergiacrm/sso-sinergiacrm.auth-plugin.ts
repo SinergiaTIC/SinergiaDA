@@ -11,6 +11,8 @@ const SSO_CHECK_PARAM = 'sso_check';
 let crmSessionChecked = false;
 const PARENT_REQUEST_MESSAGE = 'sda-sso-request';
 const PARENT_RESPONSE_MESSAGE = 'sda-sso-token';
+const PARENT_CHECK_REQUEST_MESSAGE = 'sda-sso-check';
+const PARENT_CHECK_RESPONSE_MESSAGE = 'sda-sso-check-result';
 const PARENT_HANDSHAKE_TIMEOUT_MS = 4000;
 const SSO_BOUNCE_KEY = 'sda-sso-bounce';
 const SSO_BOUNCE_TTL_MS = 60000;
@@ -64,6 +66,13 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
             // verified against the CRM.
             if (!this.isEmbedded() && !this.isSsoSession()) {
                 return 'not-handled';
+            }
+            // SDA CUSTOM - embedded sessions are verified through the parent page: inside
+            // a third-party iframe the CRM cookies are partitioned or blocked, so an
+            // in-iframe check against the CRM would always read "inactive" and drop the
+            // dashlet session onto the CRM login page.
+            if (this.isEmbedded()) {
+                return this.verifyEmbeddedSessionViaParent(state, ctx);
             }
             return this.verifyCrmSession(state, ctx);
         }
@@ -151,6 +160,94 @@ export class SsoSinergiaCrmAuthPlugin implements IAuthPlugin {
             `${crmUrl}/index.php?module=Users&action=sdaSilentCheck&user=${email}&return=${returnUrl}`
         );
         return 'redirecting';
+    }
+
+    /**
+     * SDA CUSTOM - Verifies an embedded (dashlet) session through the parent page.
+     *
+     * Inside a third-party iframe the CRM cookies are partitioned or blocked, so the
+     * in-iframe check (verifyCrmSession) would always read "inactive" and throw the
+     * dashlet onto the CRM login page. The parent checks the CRM instead: its cookie
+     * is first-party, so the answer reflects the real state of the CRM session.
+     *
+     * The check also refreshes the session through a fresh token when the CRM user
+     * changed or the stored session is not SSO-marked. When the parent does not
+     * answer (script not deployed, or older version without the check support) the
+     * session is kept: failing open avoids dropping working dashlets.
+     */
+    private async verifyEmbeddedSessionViaParent(
+        state: RouterStateSnapshot,
+        ctx: IAuthPluginContext
+    ): Promise<AuthPluginResult> {
+        if (crmSessionChecked) {
+            return 'not-handled';
+        }
+        crmSessionChecked = true;
+
+        const status = await this.fetchSsoStatus(ctx);
+        if (!status?.enabled) {
+            return 'not-handled';
+        }
+        const allowedOrigins = this.resolveAllowedOrigins(status);
+
+        const tokenFromParent = await this.requestTokenFromParent(allowedOrigins);
+        if (tokenFromParent) {
+            if (this.shouldExchangeToken(tokenFromParent, ctx)) {
+                return this.completeLogin(tokenFromParent, state, ctx);
+            }
+            return 'not-handled';
+        }
+
+        const check = await this.requestSessionCheckFromParent(allowedOrigins);
+        if (check === 'inactive') {
+            ctx.userService.logout();
+            return 'redirecting';
+        }
+        return 'not-handled';
+    }
+
+    /**
+     * SDA CUSTOM - Asks the parent page whether the CRM session of the current user
+     * is still open ({@link PARENT_CHECK_REQUEST_MESSAGE}), with the same origin
+     * validation as the token handshake. Resolves 'active' | 'inactive', or null
+     * when the parent does not answer or is not an allowed origin.
+     */
+    private requestSessionCheckFromParent(allowedOrigins: string[]): Promise<'active' | 'inactive' | null> {
+        return new Promise((resolve) => {
+            let timer: number;
+
+            const onMessage = (event: MessageEvent) => {
+                if (allowedOrigins.length > 0 && !allowedOrigins.includes(event.origin)) {
+                    return;
+                }
+                if (event.source !== window.parent) {
+                    return;
+                }
+                const data: any = event?.data;
+                if (data && data.type === PARENT_CHECK_RESPONSE_MESSAGE
+                    && (data.active === true || data.active === false)) {
+                    cleanup();
+                    resolve(data.active ? 'active' : 'inactive');
+                }
+            };
+
+            const cleanup = () => {
+                window.clearTimeout(timer);
+                window.removeEventListener('message', onMessage);
+            };
+
+            timer = window.setTimeout(() => {
+                cleanup();
+                resolve(null);
+            }, PARENT_HANDSHAKE_TIMEOUT_MS);
+
+            window.addEventListener('message', onMessage);
+            const requestTargetOrigin = allowedOrigins.length === 1 ? allowedOrigins[0] : '*';
+            window.parent.postMessage({
+                type: PARENT_CHECK_REQUEST_MESSAGE,
+                user: this.currentEmail(),
+            }, requestTargetOrigin);
+        });
     }
 
     private isSsoSession(): boolean {
