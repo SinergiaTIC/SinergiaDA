@@ -5546,7 +5546,7 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
       </trans-unit>
       <trans-unit id="dependentFiltersActivatedCleared">
         <source>Filtros dependientes activados. Se han vaciado los filtros del informe</source>
-        <target>Filtres dependents activats. S'han buidat els filtres de l'informe</target>
+        <target>Filtres dependents activats. S'han buidat els filtres de l'informe.</target>
       </trans-unit>
       <trans-unit id="newTitlePanel">
         <source>Titulo Panel</source>
