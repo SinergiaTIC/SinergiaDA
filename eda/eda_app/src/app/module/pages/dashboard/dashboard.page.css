@@ -21,7 +21,7 @@
   overflow: auto; /* (Optional) Adds scroll if the content is too large */
 }
 
-/* Transparent background for text panels (type=1) configured without background/border */
+/* Transparent background for panels configured without background (title and tabs panels) */
 .gridster-item.background-transparent {
   background-color: transparent !important;
   box-shadow: none !important;

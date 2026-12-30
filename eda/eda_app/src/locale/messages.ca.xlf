@@ -4630,6 +4630,50 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Configuración de pestañas</source>
         <target>Configuració de pestanyes</target>
       </trans-unit>
+      <trans-unit id="TabsPanelEditOptions">
+        <source>Editar opciones del panel</source>
+        <target>Editar opcions del panell</target>
+      </trans-unit>
+      <trans-unit id="tabShowDifferentColors">
+        <source>Mostrar colores diferentes</source>
+        <target>Mostrar colors diferents</target>
+      </trans-unit>
+      <trans-unit id="tabShowIcon">
+        <source>Mostrar icono</source>
+        <target>Mostra l'icona</target>
+      </trans-unit>
+      <trans-unit id="tabVerticalText">
+        <source>Texto en vertical</source>
+        <target>Text en vertical</target>
+      </trans-unit>
+      <trans-unit id="tabButtonsColor">
+        <source>Color de los botones</source>
+        <target>Color dels botons</target>
+      </trans-unit>
+      <trans-unit id="tabPaletteTooltip">
+        <source>Si se aplica una paleta, todos los botones adoptan su primer color. Si además se activa «Mostrar colores diferentes», cada botón adquiere un color distinto de la paleta, asignado por orden.</source>
+        <target>Si s'aplica una paleta, tots els botons adopten el seu primer color. Si a més s'activa «Mostra colors diferents», cada botó adquireix un color diferent de la paleta, assignat per ordre.</target>
+      </trans-unit>
+      <trans-unit id="tabSelectButtons">
+        <source>Selección de botones</source>
+        <target>Selecció de botons</target>
+      </trans-unit>
+      <trans-unit id="tabButtonsAppearance">
+        <source>Apariencia de los botones</source>
+        <target>Aparença dels botons</target>
+      </trans-unit>
+      <trans-unit id="tabPanelsSection">
+        <source>Paneles</source>
+        <target>Panells</target>
+      </trans-unit>
+      <trans-unit id="tabButtonColor">
+        <source>Color del botón</source>
+        <target>Color del botó</target>
+      </trans-unit>
+      <trans-unit id="tabsPanelNoTabs">
+        <source>No hay pestañas configuradas</source>
+        <target>No hi ha pestanyes configurades</target>
+      </trans-unit>
       <trans-unit id="selectEditTabs">
         <source>Seleccionar...</source>
         <target>Selecciona...</target>

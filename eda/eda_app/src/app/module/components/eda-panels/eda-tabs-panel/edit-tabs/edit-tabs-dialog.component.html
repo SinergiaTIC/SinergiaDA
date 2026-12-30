@@ -1,106 +1,282 @@
-<eda-dialog2 width="50%" height="80%" [header]="header" [overflow]="'visible'" (apply)="saveConfig()" (close)="closeConfig()" (switchredirecction)="switchMode()" [showRedirecction]="true" [isOpeningNewTab]="isOpeningNewTab">
-    <div content class="flex flex-col gap-4 p-4">
-        <!-- Search filters -->
-        <div class="grid grid-cols-2 gap-4">
-            <div class="border rounded-lg p-3">
-                <label class="block text-sm font-medium text-gray-700 mb-2" i18n="@@filterByPrivacy">
-                    <i class="pi pi-lock mr-2"></i>
-                    Filtrar por Privacidad
-                </label>
-                <p-dropdown
-                    [options]="privacyOptions"
-                    [(ngModel)]="filterPrivacy"
-                    (onChange)="onPrivacyChange()"
-                    i18n-placeholder="@@selectEditTabs"
-                    placeholder="Seleccionar..."
-                    styleClass="w-full">
-                </p-dropdown>
-            </div>
-
-            <div class="border rounded-lg p-3">
-                <label class="block text-sm font-medium text-gray-700 mb-2" i18n="@@filterByTags">
-                    <i class="pi pi-tags mr-2"></i>
-                    Filtrar por Tags
-                </label>
-                <p-dropdown
-                    [options]="availableTags"
-                    [(ngModel)]="filterTag"
-                    (onChange)="onTagChange()"
-                    i18n-placeholder="@@selectEditTabs"
-                    placeholder="Seleccionar..."
-                    [filter]="true"
-                    i18n-filterPlaceholder="@@searchTag"
-                    filterPlaceholder="Buscar tag..."
-                    styleClass="w-full">
-                </p-dropdown>
-            </div>
-        </div>
-
-        <!-- Available dashboards (filter results) -->
-        <div class="border rounded-lg p-3">
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-                <i class="pi pi-search mr-2"></i>
-                <span i18n="@@dashboardsAvailable">Dashboards disponibles</span> ({{ availableDashboards.length }})
-            </label>
-
-            <div class="h-[20vh] overflow-y-auto">
-                @if(!filterTag && !filterPrivacy){
-                    <div class="text-center text-gray-400 py-3">
-                        <p class="text-sm" i18n="@@filterSearchDashboards">Usa los filtros para buscar dashboards</p>
-                    </div>
-                }
-
-                @if((filterTag || filterPrivacy) && availableDashboards.length === 0){
-                    <div class="text-center text-gray-400 py-3">
-                        <p class="text-sm" i18n="@@noCoincidenceDashFilters">No hay dashboards que coincidan con los filtros</p>
-                    </div>
-                }
-
-                <div *ngFor="let db of availableDashboards"
-                    class="flex items-center justify-between p-2 hover:bg-gray-50 border-b last:border-b-0 cursor-pointer"
-                    (click)="addDashboard(db)">
-                    <div class="flex items-center gap-2">
-                        <span class="text-sm">{{ db.title }}</span>
-                        @if(filterPrivacy?.length > 0){
-                            <span class="text-xs text-gray-400">{{ getPrivacyLabel(db.privacy) }}</span>
+<eda-dialog2 width="65%" height="85vh" [header]="header" (apply)="saveConfig()" (close)="closeConfig()">
+    <div content class="p-2">
+        <p-tabView [(activeIndex)]="activeTabIndex">
+            <!-- Tabs configuration -->
+            <p-tabPanel i18n-header="@@tabSelectButtons" header="Selección de botones">
+                <div class="flex flex-col gap-3 p-3 h-[65vh] overflow-y-auto">
+                    <div class="flex items-center justify-between">
+                        @if(!isOpeningNewTab){
+                            <span class="text-sm text-gray-700" i18n="@@openInNewTabBtn">Abrir en NUEVA pestaña</span>
+                        }@else{
+                            <span class="text-sm text-gray-700" i18n="@@openInSameTabBtn">Abrir en MISMA pestaña</span>
                         }
-                        @else{
-                            <span class="text-xs text-gray-400">{{ filterTag }}</span>
-                        }
+                        <p-inputSwitch [(ngModel)]="isOpeningNewTab" inputId="isOpeningNewTab"></p-inputSwitch>
                     </div>
-                    <i class="pi pi-plus text-[var(--corporate-primary)] text-sm"></i>
-                </div>
-            </div>
-        </div>
 
-        <!-- Selected dashboards -->
-        <div class="border rounded-lg p-3">
-            <label class="block text-sm font-medium text-gray-700 mb-2">
-                <i class="pi pi-check-circle mr-2"></i>
-                <span i18n="@@dashboardsSelected">Dashboards seleccionados</span> ({{ selectedDashboards.length }})
-            </label>
-
-            <div class="h-[20vh] overflow-y-auto">
-                @if(selectedDashboards.length === 0){
-                    <div class="text-center text-gray-400 py-3">
-                        <i class="pi pi-inbox text-2xl mb-2"></i>
-                        <p class="text-sm" i18n="@@addDashListAvailable">Añade dashboards desde la lista de disponibles</p>
-                    </div>
-                }
-
-                <div cdkDropList (cdkDropListDropped)="drop($event)">
-                    <div *ngFor="let db of selectedDashboards"
-                        cdkDrag
-                        class="flex items-center justify-between p-2 hover:bg-gray-50 border-b last:border-b-0 cursor-move">
-                        <div class="flex items-center gap-2">
-                            <i class="pi pi-bars text-gray-400 text-xs"></i>
-                            <span class="text-sm">{{ db.title }}</span>
+                    <!-- Search filters -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="border rounded-lg p-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-2" i18n="@@filterByPrivacy">
+                                <i class="pi pi-lock mr-2"></i>
+                                Filtrar por Privacidad
+                            </label>
+                            <p-dropdown
+                                [options]="privacyOptions"
+                                [(ngModel)]="filterPrivacy"
+                                (onChange)="onPrivacyChange()"
+                                i18n-placeholder="@@selectEditTabs"
+                                placeholder="Seleccionar..."
+                                styleClass="w-full">
+                            </p-dropdown>
                         </div>
-                        <i class="pi pi-times text-red-500 cursor-pointer text-sm hover:text-red-700"
-                            (click)="removeDashboard(db)"></i>
+
+                        <div class="border rounded-lg p-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-2" i18n="@@filterByTags">
+                                <i class="pi pi-tags mr-2"></i>
+                                Filtrar por Tags
+                            </label>
+                            <p-dropdown
+                                [options]="availableTagOptions"
+                                [(ngModel)]="filterTag"
+                                (onChange)="onTagChange()"
+                                i18n-placeholder="@@selectEditTabs"
+                                placeholder="Seleccionar..."
+                                [filter]="true"
+                                i18n-filterPlaceholder="@@searchTag"
+                                filterPlaceholder="Buscar tag..."
+                                styleClass="w-full">
+                            </p-dropdown>
+                        </div>
+                    </div>
+
+                    <!-- Available dashboards (filter results) -->
+                    <div class="border rounded-lg p-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="pi pi-search mr-2"></i>
+                            <span i18n="@@dashboardsAvailable">Dashboards disponibles</span> ({{ availableDashboards.length }})
+                        </label>
+
+                        <div class="h-[20vh] overflow-y-auto">
+                            @if(!filterTag && !filterPrivacy){
+                                <div class="text-center text-gray-400 py-3">
+                                    <p class="text-sm" i18n="@@filterSearchDashboards">Usa los filtros para buscar dashboards</p>
+                                </div>
+                            }
+
+                            @if((filterTag || filterPrivacy) && availableDashboards.length === 0){
+                                <div class="text-center text-gray-400 py-3">
+                                    <p class="text-sm" i18n="@@noCoincidenceDashFilters">No hay dashboards que coincidan con los filtros</p>
+                                </div>
+                            }
+
+                            <div *ngFor="let db of availableDashboards"
+                                class="flex items-center justify-between p-2 hover:bg-gray-50 border-b last:border-b-0 cursor-pointer"
+                                (click)="addDashboard(db)">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm">{{ db.title }}</span>
+                                    @if(filterPrivacy?.length > 0){
+                                        <span class="text-xs text-gray-400">{{ getPrivacyLabel(db.privacy) }}</span>
+                                    }
+                                    @else{
+                                        <span class="text-xs text-gray-400">{{ filterTag }}</span>
+                                    }
+                                </div>
+                                <i class="pi pi-plus text-[var(--corporate-primary)] text-sm"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selected dashboards -->
+                    <div class="border rounded-lg p-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="pi pi-check-circle mr-2"></i>
+                            <span i18n="@@dashboardsSelected">Dashboards seleccionados</span> ({{ selectedDashboards.length }})
+                        </label>
+
+                        <div class="h-[20vh] overflow-y-auto">
+                            @if(selectedDashboards.length === 0){
+                                <div class="text-center text-gray-400 py-3">
+                                    <i class="pi pi-inbox text-2xl mb-2"></i>
+                                    <p class="text-sm" i18n="@@addDashListAvailable">Añade dashboards desde la lista de disponibles</p>
+                                </div>
+                            }
+
+                            <div cdkDropList (cdkDropListDropped)="drop($event)">
+                                <div *ngFor="let db of selectedDashboards"
+                                    cdkDrag
+                                    class="flex items-center justify-between p-2 hover:bg-gray-50 border-b last:border-b-0 cursor-move">
+                                    <div class="flex items-center gap-2">
+                                        <i class="pi pi-bars text-gray-400 text-xs"></i>
+                                        <span class="text-sm">{{ db.title }}</span>
+                                    </div>
+                                    <i class="pi pi-times text-red-500 cursor-pointer text-sm hover:text-red-700"
+                                        (click)="removeDashboard(db)"></i>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </p-tabPanel>
+
+            <!-- Panel options -->
+            <p-tabPanel i18n-header="@@tabButtonsAppearance" header="Apariencia de los botones">
+                <div class="flex gap-4 p-3 h-[65vh]">
+                    <!-- Preview (left) -->
+                    <div class="w-[38%] shrink-0 flex flex-col gap-2 min-h-0 order-1">
+                        <span class="font-medium text-sm" i18n="@@samplePanelTitle">Previsualización</span>
+                        <div class="flex-1 min-h-0 rounded-lg border bg-slate-100 overflow-hidden">
+                            <div class="h-full" [style.background-color]="previewPanelBackground">
+                                @if(rows.length === 0){
+                                    <div class="text-center text-gray-400 py-3">
+                                        <p class="text-sm" i18n="@@tabsPanelNoTabs">No hay pestañas configuradas</p>
+                                    </div>
+                                }
+
+                                <div class="preview-grid gap-2 p-2 h-full overflow-y-auto" [class.preview-vertical]="verticalText">
+                                    @for(row of rows; track row.id){
+                                        <button type="button" class="preview-button"
+                                            [style.--preview-bg]="row.color"
+                                            [style.--preview-bg-hover]="previewHover(row.color)"
+                                            [style.--preview-text]="previewTextColor(row.color)"
+                                            [style.font-family]="fontFamily"
+                                            [style.font-size.px]="fontSize"
+                                            [style.font-weight]="bold ? '700' : '400'">
+                                            @if(showIcon){
+                                                <i class="pi pi-external-link text-sm shrink-0"></i>
+                                            }
+                                            <span class="preview-title">{{ row.title }}</span>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Settings column (right, scrollable) -->
+                    <div class="flex flex-col gap-4 flex-1 min-w-0 overflow-y-auto pr-1 order-2">
+                        <!-- Colours: panel background, palette, different colours and one colour for all buttons -->
+                        <div class="border rounded-lg p-3 bg-slate-50 space-y-3">
+                            <span class="font-medium text-sm" i18n="@@colorsChartH6">Colores</span>
+
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700" i18n="@@ChangePaneColor">Color del panel</span>
+                                <div class="text-xs text-gray-600 flex items-center gap-2 whitespace-nowrap">
+                                    <span i18n="@@titlePanelShowBg">Mostrar fondo del panel</span>
+                                    <p-inputSwitch [(ngModel)]="showPanelBackground" inputId="showPanelBackground"></p-inputSwitch>
+                                </div>
+                            </div>
+                            @if(showPanelBackground){
+                                <div class="flex items-center gap-2">
+                                    <input [(ngModel)]="panelColor" class="text-md text-slate-500 font-mono w-24 border rounded px-2 py-1">
+                                    <p-colorPicker [(ngModel)]="panelColor" format="hex" appendTo="body"></p-colorPicker>
+                                </div>
+                            }
+
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-gray-700 shrink-0" i18n="@@ChangeDefaultsColors">Paleta aplicada:</span>
+                                <i class="pi pi-info-circle text-gray-400 cursor-help shrink-0" [pTooltip]="paletteTooltip" tooltipPosition="top"></i>
+                                <p-dropdown
+                                    [(ngModel)]="selectedPalette"
+                                    [options]="allPalettes"
+                                    optionLabel="name"
+                                    i18n-placeholder="@@noPalettePlaceholder"
+                                    placeholder="Ninguna"
+                                    (ngModelChange)="onPaletteSelected()"
+                                    [style]="{'width':'180px'}"
+                                    appendTo="body">
+                                </p-dropdown>
+                                @if(selectedPalette){
+                                    <div class="flex rounded overflow-hidden" style="width: 80px; height: 24px;">
+                                        @for(color of selectedPalette.paleta.slice(0, 8); track $index){
+                                            <div class="flex-1" [style.background-color]="color"></div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700" i18n="@@tabShowDifferentColors">Mostrar colores diferentes</span>
+                                <p-inputSwitch [(ngModel)]="showDifferentColors" (onChange)="onShowDifferentColorsChange()" inputId="showDifferentColors"></p-inputSwitch>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2" [class.opacity-50]="showDifferentColors">
+                                <span class="text-sm" [ngClass]="{'text-gray-400': showDifferentColors, 'text-gray-700': !showDifferentColors}" i18n="@@tabButtonsColor">Color de los botones</span>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <input [(ngModel)]="uniformColor" (change)="onUniformColorChange()" [disabled]="showDifferentColors" class="text-md text-slate-500 font-mono w-24 border rounded px-2 py-1 disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed">
+                                    <p-colorPicker [(ngModel)]="uniformColor" (onChange)="onUniformColorChange()" [disabled]="showDifferentColors" format="hex" appendTo="body"
+                                        i18n-title="@@tabButtonsColor" title="Color de los botones">
+                                    </p-colorPicker>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Display options -->
+                        <div class="border rounded-lg p-3 bg-slate-50 space-y-3">
+                            <span class="font-medium text-sm" i18n="@@tabButtonsAppearance">Apariencia de los botones</span>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700" i18n="@@tabShowIcon">Mostrar icono</span>
+                                <p-inputSwitch [(ngModel)]="showIcon" inputId="showIcon"></p-inputSwitch>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700" i18n="@@tabVerticalText">Texto en vertical</span>
+                                <p-inputSwitch [(ngModel)]="verticalText" inputId="verticalText"></p-inputSwitch>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-sm text-gray-700" i18n="@@ChangeFontFamily">Tipo de fuente</span>
+                                <p-dropdown
+                                    [(ngModel)]="fontFamily"
+                                    [options]="fonts"
+                                    optionLabel="value"
+                                    optionValue="value"
+                                    appendTo="body"
+                                    [style]="{'width':'180px'}">
+                                </p-dropdown>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-sm text-gray-700" i18n="@@ChangeFontSize">Tamaño de fuente</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="range" min="9" max="24" step="1" [(ngModel)]="fontSize"
+                                        class="w-36 accent-[var(--corporate-primary)]">
+                                    <input type="number" min="9" max="24" step="1" [(ngModel)]="fontSize"
+                                        class="w-16 border rounded px-1 py-0.5 text-sm">
+                                    <span class="text-sm text-gray-500">px</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700" i18n="@@qlTooltipBold">Negrita</span>
+                                <p-inputSwitch [(ngModel)]="bold" inputId="bold"></p-inputSwitch>
+                            </div>
+                        </div>
+
+                        <!-- Button colours, grouped in a single block -->
+                        <div class="border rounded-lg">
+                            <div class="px-2 pt-2">
+                                <span class="font-medium text-sm" i18n="@@tabPanelsSection">Paneles</span>
+                            </div>
+
+                            @if(rows.length === 0){
+                                <div class="text-center text-gray-400 py-2">
+                                    <p class="text-sm" i18n="@@tabsPanelNoTabs">No hay pestañas configuradas</p>
+                                </div>
+                            }
+
+                            <div class="divide-y divide-slate-200 max-h-[40vh] overflow-y-auto">
+                                @for(row of rows; track row.id){
+                                    <div class="flex items-center justify-between gap-2 px-2 py-1">
+                                        <span class="text-sm truncate" [title]="row.title">{{ row.title }}</span>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <input [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" class="text-md text-slate-500 font-mono w-24 border rounded px-2 py-1">
+                                            <p-colorPicker [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" format="hex" appendTo="body"
+                                                i18n-title="@@tabButtonColor" title="Color del botón">
+                                            </p-colorPicker>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </p-tabPanel>
+        </p-tabView>
     </div>
 </eda-dialog2>
