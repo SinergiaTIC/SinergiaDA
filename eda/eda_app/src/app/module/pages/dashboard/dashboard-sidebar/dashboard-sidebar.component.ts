@@ -859,6 +859,8 @@ export class DashboardSidebarComponent implements AfterViewInit {
   private async _collectPanelData(): Promise<DashboardPanelExport[]> {
     const panelDataList: DashboardPanelExport[] = [];
 
+    await this.dashboard.loadAllPanels();
+
     for (const panelComp of this.dashboard.edaPanels?.toArray() ?? []) {
       if (!panelComp.panel?.content) continue;
 

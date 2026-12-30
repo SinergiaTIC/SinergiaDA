@@ -643,7 +643,8 @@ export class DashboardController {
         const ds = {
           _id: datasource._id,
           model: toJson.ds.model,
-          name: toJson.ds.metadata.model_name
+          name: toJson.ds.metadata.model_name,
+          poolLimit: toJson.ds.connection?.poolLimit
         };
 
         insertServerLog(req, 'info', 'DashboardAccessed', req.user.name, dashboard._id + '--' + dashboard.config.title);
@@ -696,7 +697,8 @@ export class DashboardController {
       const ds = {
         _id: datasource._id,
         model: toJson.ds.model,
-        name: toJson.ds.metadata.model_name
+        name: toJson.ds.metadata.model_name,
+        poolLimit: toJson.ds.connection?.poolLimit
       };
 
       return res.status(200).json(ds);
