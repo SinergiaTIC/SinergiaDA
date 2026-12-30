@@ -16,6 +16,9 @@ module.exports = applyConfigOverwrite('eda_api_config', {
       }
     },
     maxStatementTime: 900, // time before killing the MySQL query
+    // MySQL pool queue limit. -1 derives twice the pool limit; 0 keeps the
+    // mysql2 unlimited queue.
+    poolQueueLimit: -1,
     log_file: "XXXXXXXXXXXXXXXXXX", // server query log
     error_log_file: "XXXXXXXXXXXXXXXXXX", // server error log
     log_rotation_schedule: '0 0 * * *', // daily at midnight: archive yesterday's log_file and empty it in place
