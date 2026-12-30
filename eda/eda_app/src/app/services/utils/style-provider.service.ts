@@ -198,6 +198,11 @@ export class StyleProviderService {
 		this._pageBackground.next(DEFAULT_HOME_BACKGROUND_COLOR);
 	}
 
+	/** Overrides the page background with an explicit color (e.g. 'transparent' for embedded views). */
+	public setPageBackground(color: string) {
+		this._pageBackground.next(color);
+	}
+
 	public setStyles(styles: DashboardStyles, initial?: boolean) {
 		if (!initial) {
 			this._pagePalette.next(styles.palette);

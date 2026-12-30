@@ -29,7 +29,7 @@
             }
         </div>
 
-        @if(display.editMode){
+        @if(display.editMode && !dashboard?.singlePanelId){
             <i class="pi pi-ellipsis-v cursor-pointer ml-2 text-base shrink-0 self-center"
                 (click)="openContextMenu($event)"></i>
         }

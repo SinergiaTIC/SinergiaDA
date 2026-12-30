@@ -24,9 +24,11 @@ export class AnonymousLoginComponent implements OnInit {
     (this.route.paramMap.subscribe(
       params => {
         const dashboardID = params.get('dashboardID');
+        const panelID = params.get('panelID');
+        const target = panelID ? `/dashboard/${dashboardID}/panel/${panelID}` : `/dashboard/${dashboardID}`;
         const user = new User(null, 'edaanonim@jortilles.com', '_-(··)-_edanonymous_-(··)-_');
         this.userService.login(user, false).subscribe(
-          () => this.router.navigate([`/dashboard/${dashboardID}`],
+          () => this.router.navigate([target],
           { queryParams:  Object.assign({}, this.route.snapshot.queryParams) }),
            err => Swal.fire('Error al iniciar sesión', err.text, 'error')
         );

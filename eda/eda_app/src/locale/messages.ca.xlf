@@ -636,6 +636,10 @@ o incluso invocar procesos de carga desde una llamada http. Una vez configurado 
         <source>Duplicar panel</source>
         <target>Duplica el panell</target>
       </trans-unit>
+      <trans-unit id="panelOptionsCopyUrl">
+        <source>Copiar URL del panel</source>
+        <target>Copia la URL del panell</target>
+      </trans-unit>
       <trans-unit id="newPanelTitle">
         <source>Nuevo Panel</source>
         <target>Nou panell</target>

@@ -1,5 +1,5 @@
 import { Component, inject, ViewEncapsulation } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { NgClass, NgComponentOutlet } from '@angular/common';
 import Swal from 'sweetalert2';
 import { IconComponent } from '@eda/shared/components/icon/icon.component';
@@ -308,9 +308,19 @@ menuCommand(item: any, event: MouseEvent) {
               this.panelMode =true;
               this.hideWheel =true;
             }
-            
+
           } catch(e){
             console.error('getUrlParams: '+ e);
+          }
+        });
+        // Single-panel view (#/dashboard/:id/panel/:panelId) always hides the sidebar,
+        // even when the URL carries no panelMode query param.
+        this.panelMode = this.router.url.includes('/panel/');
+        this.hideWheel = this.hideWheel || this.panelMode;
+        this.router.events.subscribe(event => {
+          if (event instanceof NavigationEnd) {
+            this.panelMode = event.url.includes('/panel/');
+            if (this.panelMode) this.hideWheel = true;
           }
         });
     }

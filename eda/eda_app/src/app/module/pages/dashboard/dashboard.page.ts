@@ -144,6 +144,7 @@ export class DashboardPage implements OnInit {
   public queryParams: any = {};
   public hideWheel: boolean = false;
   public panelMode: boolean = false;
+  public singlePanelId: string = null;
   public readonly showZoomInSidebar = SHOW_ZOOM_IN_SIDEBAR;
   public connectionProperties: any;
 
@@ -193,6 +194,7 @@ export class DashboardPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.singlePanelId = this.route.snapshot.paramMap.get('panelId');
     this.initializeResponsiveSizes();
     this.initializeGridsterOptions();
     this.loadDashboard();
@@ -208,19 +210,25 @@ export class DashboardPage implements OnInit {
     this.routeDashboardId = this.route.snapshot.paramMap.get('id');
     this.routeParamsSubscription = this.route.paramMap.subscribe(params => {
       const newId = params.get('id');
-      if (!newId || newId === this.routeDashboardId) return;
+      const newPanelId = params.get('panelId');
+      if (!newId || (newId === this.routeDashboardId && newPanelId === this.singlePanelId)) return;
       this.routeDashboardId = newId;
+      // The panel param changes on navigation between the panel view and the full report:
+      // a stale value would filter the panels of the full report.
+      this.singlePanelId = newPanelId;
       this.dashboardService.setNotSaved(false);
       this.loadDashboard();
     });
 
-    this.assistantService.availableChatGpt().subscribe((resp: any) => {
-      if(resp.response.available) {
-        this.availableChatGpt = true;
-      } else {
-        this.availableChatGpt = false;
-      }
-    })
+    if (!this.singlePanelId) {
+      this.assistantService.availableChatGpt().subscribe((resp: any) => {
+        if(resp.response.available) {
+          this.availableChatGpt = true;
+        } else {
+          this.availableChatGpt = false;
+        }
+      })
+    }
   }
 
 
@@ -229,7 +237,7 @@ export class DashboardPage implements OnInit {
           this.zoomState.init(this.route.snapshot.paramMap.get('id'));
 
           this.edaPanelsSubscription = this.edaPanels.changes.subscribe((comps: QueryList<EdaBlankPanelComponent>) => {
-              const globalFilters = this.globalFilter?.globalFilters.filter(filter => filter.isGlobal === true);
+              const globalFilters = this.globalFilter?.globalFilters.filter(filter => filter.isGlobal === true) || [];
               const unsetPanels = this.edaPanels.filter(panel => _.isNil(panel.panel.content));
 
               this.setPanelsQueryMode();
@@ -304,6 +312,11 @@ export class DashboardPage implements OnInit {
     this.stylesProviderService.setStyles(this.stylesProviderService.generateDefaultStyles())
     this.stylesProviderService.setDefaultBackgroundColor();
     this.stylesProviderService.loadingFromPalette = false;
+    // Restore the transparent html/body background applied for the single-panel view
+    if (this.singlePanelId) {
+      document.body.style.background = '';
+      document.documentElement.style.background = '';
+    }
     this.stopRefresh = true;
     if (this.dashboard?.config) {
       this.dashboard.config.stopRefresh = true;
@@ -355,7 +368,11 @@ export class DashboardPage implements OnInit {
       itemInitCallback: () => this.captureLoadedLayout()
     };
       this.updateSquareCells();
-      window.addEventListener('resize', () => this.updateSquareCells());
+      window.addEventListener('resize', () => {
+        this.updateSquareCells();
+        // Single-panel view has no grid: its height follows the window directly
+        if (this.singlePanelId) this.computeSinglePanelHeight();
+      });
 
     }
 
@@ -410,8 +427,11 @@ export class DashboardPage implements OnInit {
       this.globalFilter?.initOrderDependentFilters(dashboard.config.orderDependentFilters || []); // Dependent filters
       //this.globalFilter?.initGlobalFilters(dashboard.config.filters || []);// Dashboard filters
       this.globalFilter?.initGlobalFilters( this.checkFiltersVisibility( dashboard.config.filters , data.datasource.model.tables ) ||[]);// Dashboard filters
-      this.initPanels(dashboard);
-      this.sortPanelsForMobile();
+    this.initPanels(dashboard);
+    if (this.singlePanelId) {
+      this.computeSinglePanelHeight();
+    }
+    this.sortPanelsForMobile();
       this.styles = dashboard.config.styles || this.stylesProviderService.generateDefaultStyles();
       this.getUrlParams();
       this.globalFilter?.findGlobalFilterByUrlParams(this.queryParams);
@@ -425,6 +445,14 @@ export class DashboardPage implements OnInit {
       if (this.dashboard.config.styles?.palette && this.dashboard.config.styles?.stylesApplied) {
         this.assignStyles();
         this.stylesProviderService.setStyles(this.styles, true)
+      }
+
+      // Single-panel view is meant to be embedded: the host page provides the background.
+      if (this.singlePanelId) {
+        this.stylesProviderService.setPageBackground('transparent');
+        this.backgroundColor = {};
+        document.body.style.background = 'transparent';
+        document.documentElement.style.background = 'transparent';
       }
 
       if (!this.panelTitle) {
@@ -641,6 +669,11 @@ export class DashboardPage implements OnInit {
       this.panels = dashboard.config.panel;
     }
 
+    // Single-panel view: only the requested panel is instantiated, so the others never run their queries.
+    if (this.singlePanelId) {
+      this.panels = this.panels.filter(panel => panel.id === this.singlePanelId);
+    }
+
     // AngularGridster2 new properties (cols, rows)
     for (const panel of this.panels) {
       panel.cols = panel.cols || panel.w;
@@ -658,6 +691,23 @@ export class DashboardPage implements OnInit {
       gridsterOptions: this.gridsterOptions
     }
     this.stylesProviderService.loadedPanels = dashboard.config?.panel?.length || -1;
+  }
+
+    /**
+   * Single-panel view has no gridster, so the container height is computed directly:
+   * same cell size the grid would use (container width / minCols), times the panel's rows.
+   */
+  private computeSinglePanelHeight(): void {
+    const isMobile = window.innerWidth < (this.gridsterOptions.mobileBreakpoint || 640);
+    if (isMobile) {
+      // Same block height the stacked mobile layout gives to every panel
+      this.height = 300;
+      return;
+    }
+    const containerWidth = (document.getElementById('myDashboard')?.clientWidth || window.innerWidth) - 24;
+    const cellSize = Math.max(30, Math.floor(containerWidth / (this.gridsterOptions.minCols || 40)));
+    // Exact same box the panel occupies inside the grid: rows x cell size
+    this.height = (this.panels[0]?.rows || 10) * cellSize;
   }
 
   // Init functions
@@ -1247,7 +1297,7 @@ export class DashboardPage implements OnInit {
         allowedModes = [...allowedModes, ownMode];
       }
 
-      if (((!standardQueryMode && !treeQueryMode) || this.edaPanels.length === 1) && this.globalFilter.globalFilters.length === 0) {
+      if (((!standardQueryMode && !treeQueryMode) || this.edaPanels.length === 1) && (this.globalFilter?.globalFilters?.length ?? 0) === 0) {
 
         allowedModes = ownMode && !ALLOWED_QUERY_MODES.includes(ownMode) ? [...ALLOWED_QUERY_MODES, ownMode] : [...ALLOWED_QUERY_MODES];
       }
@@ -1537,6 +1587,9 @@ public startCountdown(seconds: number) {
 
   /** Marks the report as modified only when the panel layout differs from the last loaded/saved one. */
   private markLayoutChanged(): void {
+    // The single-panel view is read-only: it must never mark the report as modified,
+    // otherwise a save from another view could persist this view's internal state.
+    if (this.singlePanelId) return;
     if (this.savedLayout === null) return;
     if (Date.now() < this.layoutReadyAt) {
       // Gridster is still placing or re-arranging items right after loading the report, so those

@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { TitleDialogComponent } from './edit-title/quill-editor.component';
 import { FileUtiles } from '@eda/services/service.index';
 import { SHOW_LOCK_IN_PANEL_HEADER } from '@eda/configs/customizable/customizable_merged';
+import { DashboardPage } from 'app/module/pages/dashboard/dashboard.page';
 @Component({
     standalone: true,
     selector: 'eda-title-panel',
@@ -26,6 +27,7 @@ export class EdaTitlePanelComponent implements OnInit {
     @Input() id: string;
     @Input() panel: EdaTitlePanel;
     @Input() inject: InjectEdaPanel;
+    @Input() dashboard: DashboardPage;
     @Output() remove: EventEmitter<any> = new EventEmitter();
     @Output() duplicate: EventEmitter<any> = new EventEmitter();
 

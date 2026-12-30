@@ -3,6 +3,7 @@
     <div>
 
 
+      @if (!singlePanelId) {
       <!-- Header -->
       <div class="flex items-center relative w-full items-start ml-1 my-2" [ngStyle]="reportPanel">
 
@@ -41,12 +42,43 @@
           </div>
         }
       </div>
+      }
 
     </div>
 
 
     <!-- DASHBOARD CONTENT -->
     <div class="relative">
+      @if (singlePanelId) {
+        <!-- Single-panel view: no grid at all; the panel keeps its exact report size -->
+        <div class="single-panel-host" [style.height]="height + 'px'">
+          @for (panel of panels; track panel) {
+            <div class="single-panel-item" [style.width.%]="(panel.cols / (gridsterOptions.minCols || 40)) * 100">
+            @if (panel.type===0) {
+              <eda-blank-panel #edaPanel [dashboard]="this" [panel]="panel" [inject]="injectEdaPanel" [panelContent]="panelContent" [panelText]="panelTitle"
+                (remove)="onRemovePanel($event)" (action)="onPanelAction($event)" (duplicate)="onDuplicatePanel($event)"
+                (rootTableFirstSet)="onNewPanelRootTableSet($event, panel)" (rootTableCleared)="onNewPanelRootTableCleared(panel)"
+                [availableChatGpt]="availableChatGpt">
+              </eda-blank-panel>
+            }
+
+            @if (panel.type===1) {
+            <eda-title-panel #edaPanel [id]="panel.id" [panel]="panel" [dashboard]="this" [inject]="injectEdaPanel"
+              (remove)="onRemovePanel($event)" (duplicate)="onDuplicatePanel($event)" class="eda-text-panel">
+            </eda-title-panel>
+            }
+
+            @if (panel.type===2) {
+            <eda-tabs-panel #edaPanel [id]="panel.id" [panel]="panel" [dashboard]="this" [inject]="injectEdaPanel"
+              [globalFilters]="globalFilter?.globalFilters || []"
+              [panelTabAlign]="panelTabAlign" [panelText]="panelTabText"
+              (remove)="onRemovePanel($event)">
+            </eda-tabs-panel>
+            }
+            </div>
+          }
+        </div>
+      } @else {
       <div [style.height]="height + 'px'">
         <gridster [options]="gridsterOptions" class="dashboard-grid">
           @for (panel of panels; track panel) {
@@ -66,13 +98,13 @@
               }
 
             @if (panel.type===1) {
-            <eda-title-panel #edaPanel [id]="panel.id" [panel]="panel" [inject]="injectEdaPanel"
+            <eda-title-panel #edaPanel [id]="panel.id" [panel]="panel" [dashboard]="this" [inject]="injectEdaPanel"
               (remove)="onRemovePanel($event)" (duplicate)="onDuplicatePanel($event)" class="eda-text-panel">
             </eda-title-panel>
             }
 
             @if (panel.type===2) {
-            <eda-tabs-panel #edaPanel [id]="panel.id" [panel]="panel" [inject]="injectEdaPanel"
+            <eda-tabs-panel #edaPanel [id]="panel.id" [panel]="panel" [dashboard]="this" [inject]="injectEdaPanel"
               [globalFilters]="globalFilter?.globalFilters || []"
               [panelTabAlign]="panelTabAlign" [panelText]="panelTabText"
               (remove)="onRemovePanel($event)">
@@ -83,11 +115,12 @@
           }
         </gridster>
       </div>
+      }
     </div>
   </div>
 
 </div>
 
-@if (dashboard) {
+@if (dashboard && !singlePanelId) {
 <app-dashboard-sidebar [dashboard]="this"></app-dashboard-sidebar>
 }

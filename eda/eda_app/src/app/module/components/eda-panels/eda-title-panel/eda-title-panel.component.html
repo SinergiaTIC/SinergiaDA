@@ -4,7 +4,7 @@
         <div class="flex items-center justify-center flex-grow h-full overflow-y-auto" [ngStyle]="getTitleStyle()" (dblclick)="display.editMode && openEditDialog()">
           <div class="eda-title-panel" [innerHTML]="panel.title | sanitizeHtml"></div>
         </div>
-        @if (showLockInHeader && display.editMode) {
+        @if (showLockInHeader && display.editMode && !dashboard?.singlePanelId) {
           <i
             [class]="isPanelLocked() ? 'pi pi-lock text-red-500' : 'pi pi-lock-open text-green-500'"
             class="cursor-pointer mr-2 w-[28px] h-[28px] flex items-center justify-center text-center rounded-full content-center"
@@ -12,7 +12,9 @@
             (mousedown)="$event.stopPropagation()"
           ></i>
         }
+        @if (!dashboard?.singlePanelId) {
         <i class="pi pi-ellipsis-v cursor-pointer mr-4" (click)="openContextMenu($event)"></i>
+        }
     </div>
 </div>
 

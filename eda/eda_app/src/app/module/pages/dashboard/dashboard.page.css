@@ -28,6 +28,19 @@
   transition: none !important;
 }
 
+/* Single-panel view: the panel is rendered outside the grid; each panel keeps the exact
+   width it has in the report (cols/minCols) and the host elements need an explicit block
+   height so the panel's h-full resolves against the container */
+.single-panel-host > .single-panel-item {
+  height: 100%;
+}
+.single-panel-item > eda-blank-panel,
+.single-panel-item > eda-title-panel,
+.single-panel-item > eda-tabs-panel {
+  display: block;
+  height: 100%;
+}
+
 /* Panel highlight when hovering a global filter */
 .panel-filter-dimmed::after {
   content: '';

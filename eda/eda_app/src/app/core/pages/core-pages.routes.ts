@@ -18,6 +18,7 @@ export const coreRoutes: Routes = [
     {path: 'portal',loadComponent: () => import('./customized-dashboard/customized-dashboard.component').then(c => c.CustomizedDashboardComponent)},
     { path: 'conditions', component: ConditionsComponent },
     { path: 'public/:dashboardID', component: AnonymousLoginComponent },
+    { path: 'public/:dashboardID/panel/:panelID', component: AnonymousLoginComponent },
     {
         path: 'old',
         component: PagesComponent,

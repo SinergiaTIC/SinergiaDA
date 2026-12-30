@@ -92,6 +92,10 @@ const CORE_CHILDREN: Routes = [
     loadComponent: () => import('./dashboard/dashboard.page').then(c => c.DashboardPage)
   },
   {
+    path: 'dashboard/:id/panel/:panelId',
+    loadComponent: () => import('./dashboard/dashboard.page').then(c => c.DashboardPage)
+  },
+  {
     path: 'logs',
     data: { admin: true },
     canActivate: [RoleGuard],

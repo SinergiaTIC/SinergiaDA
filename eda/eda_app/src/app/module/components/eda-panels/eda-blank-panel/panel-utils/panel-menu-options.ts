@@ -267,6 +267,30 @@ export const PanelOptions = {
       }
     });
   },
+  copyPanelUrl: (panelComponent: EdaBlankPanelComponent) => {
+    return new EdaContextMenuItem({
+      label: $localize`:@@panelOptionsCopyUrl:Copiar URL del panel`,
+      icon: 'fa fa-link',
+      command: () => {
+        panelComponent.contextMenu.hideContextMenu();
+        const href = location.href;
+        const baseURL = href.slice(0, href.indexOf('#'));
+        const dashboardId = panelComponent.inject.dashboard_id;
+        const panelId = panelComponent.panel.id;
+        // Public reports open anonymously through /public/...; the rest rely on the
+        // login redirect, which preserves the panel URL after authentication.
+        // panelMode hides the app sidebar so only the panel is rendered.
+        const isPublic = panelComponent.dashboard.dashboard?.config?.visible === 'common';
+        const url = isPublic
+          ? `${baseURL}#/public/${dashboardId}/panel/${panelId}?panelMode=true`
+          : `${baseURL}#/dashboard/${dashboardId}/panel/${panelId}?panelMode=true`;
+        navigator.clipboard.writeText(url).then(
+          () => panelComponent.alertService.addSuccess($localize`:@@URLCopied:URL copiada al portapapeles`),
+          () => panelComponent.alertService.addError($localize`:@@ErrorCopyingURL:Error al copiar la URL`)
+        );
+      }
+    });
+  },
   deletePanel: (panelComponent: EdaBlankPanelComponent) => {
     return new EdaContextMenuItem({
       label: $localize`:@@panelOptions4:Eliminar panel`,
@@ -407,6 +431,10 @@ export const PanelOptions = {
       {
         show: true,
         item: () => PanelOptions.exportExcel(ebp),
+      },
+      {
+        show: !!ebp.panel.content,
+        item: () => PanelOptions.copyPanelUrl(ebp),
       },
       {
         show: !isRoOrAnonimus && isEditable,

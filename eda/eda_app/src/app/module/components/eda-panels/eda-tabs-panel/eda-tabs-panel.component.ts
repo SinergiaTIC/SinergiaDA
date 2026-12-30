@@ -11,6 +11,7 @@ import { DashboardService } from '@eda/services/api/dashboard.service';
 import { EdaContextMenu, EdaContextMenuItem, EdaDialogCloseEvent, EdaDialogController } from '@eda/shared/components/shared-components.index';
 import { EdaContextMenuComponent } from '@eda/shared/components/shared-components.index';
 import { EditTabsDialogComponent } from './edit-tabs/edit-tabs-dialog.component';
+import { DashboardPage } from 'app/module/pages/dashboard/dashboard.page';
 
 interface DashboardTab {
     id: string;
@@ -30,6 +31,7 @@ export class EdaTabsPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     @Input() id: string;
     @Input() panel: EdaTabsPanel;
     @Input() inject: InjectEdaPanel;
+    @Input() dashboard: DashboardPage;
     @Input() globalFilters: any[] = [];
     @Input() panelContent: any = {};
     @Input() panelText: any = {};
