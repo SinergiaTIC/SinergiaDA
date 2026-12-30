@@ -20,6 +20,8 @@
     overflow: hidden;
     white-space: var(--tab-white-space, normal);
     font-size: var(--tab-font-size, 0.875rem) !important;
+    font-family: var(--tab-font-family, inherit) !important;
+    font-weight: var(--tab-font-weight, 500) !important;
     padding-top: var(--tab-padding-v, 0.625rem);
     padding-bottom: var(--tab-padding-v, 0.625rem);
     width: 100%;
@@ -41,11 +43,33 @@
     word-break: break-word;
 }
 
+/* Vertical labels for buttons taller than wide: the text runs bottom-to-top along the button and
+   stays centred horizontally; laying the button out as a column centres the label on that axis. */
+.tabs-container.vertical-text .tab-button {
+    flex-direction: column;
+}
+
+.tabs-container.vertical-text .tab-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 100%;
+}
+
+/* Buttons wear the report's palette: the component binds --tab-bg (custom colour or the first
+   palette colour), --tab-bg-hover (the same colour, slightly lighter) and --tab-text (white or
+   black, whichever contrasts) per button. !important overrides the inline panel text styles. */
+.tab-button {
+    background-color: var(--tab-bg) !important;
+    color: var(--tab-text, inherit) !important;
+}
+
 .tab-button:hover {
-    background-color: var(--corporate-primary) !important;
-    color: white !important;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    background-color: var(--tab-bg-hover, var(--tab-bg)) !important;
+    color: var(--tab-text, inherit) !important;
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
 }
 
 .tab-button:active {

@@ -1,6 +1,18 @@
-<div class="flex flex-col h-full rounded-lg pl-2 pt-2 pr-2 bg-white">
-    <div class="flex h-full pb-2 items-stretch drag-handler min-h-0">
-        <div #tabsContainer class="tabs-container flex-1 overflow-hidden p-1" [ngStyle]="panelTabAlign">
+<div class="flex flex-col h-full rounded-lg pl-2 pt-2 pr-2" [style.background-color]="panelBackgroundColor">
+    @if(display.editMode){
+        <div class="flex items-center justify-end gap-2 px-1 pb-1 shrink-0">
+            @if(showLockInHeader){
+                <i class="pi cursor-pointer text-sm"
+                    [class.pi-lock]="isPanelLocked()" [class.pi-lock-open]="!isPanelLocked()"
+                    [class.text-red-500]="isPanelLocked()" [class.text-green-500]="!isPanelLocked()"
+                    [title]="lockToggleTitle" (click)="togglePanelLock()" (mousedown)="$event.stopPropagation()"></i>
+            }
+            <i class="pi pi-ellipsis-v cursor-pointer text-base" (click)="openContextMenu($event)"></i>
+        </div>
+    }
+    <div class="flex flex-1 pb-2 items-stretch drag-handler min-h-0">
+        <div #tabsContainer class="tabs-container flex-1 overflow-hidden p-1" [ngStyle]="panelTabAlign" [class.vertical-text]="verticalText"
+             [style.--tab-font-family]="buttonFontFamily" [style.--tab-font-weight]="buttonFontWeight">
             <!-- Loading state -->
             @if(isLoading){
                 <div class="text-gray-500 text-sm" i18n="@@Cargando">
@@ -22,24 +34,24 @@
                 <button
                     class="tab-button text-gray-700 focus:ring-2 focus:ring-sky-200 font-medium leading-5 rounded-lg text-sm px-4 py-2.5 focus:outline-none transition-colors duration-150"
                     (click)="openDashboard(dashboard)" [ngStyle]="panelText"
+                    [style.--tab-bg]="buttonColors[dashboard.id]?.bg"
+                    [style.--tab-bg-hover]="buttonColors[dashboard.id]?.hover"
+                    [style.--tab-text]="buttonColors[dashboard.id]?.text"
                     >
-                    <i class="pi pi-external-link tab-icon text-sm flex-shrink-0"></i>
+                    @if(showIcon){
+                        <i class="pi pi-external-link tab-icon text-sm flex-shrink-0"></i>
+                    }
                     <span class="tab-title">{{ dashboard.title }}</span>
                 </button>
             }
         </div>
-
-        @if(display.editMode){
-            <i class="pi pi-ellipsis-v cursor-pointer ml-2 text-base shrink-0 self-center"
-                (click)="openContextMenu($event)"></i>
-        }
     </div>
 </div>
 
 <eda-context-menu [inject]="contextMenu"></eda-context-menu>
 
-@if(editTabsController){
+@if(panelOptionsController){
     <div>
-        <app-edit-tabs-dialog [controller]="editTabsController"></app-edit-tabs-dialog>
+        <app-edit-tabs-dialog [controller]="panelOptionsController"></app-edit-tabs-dialog>
     </div>
 }
