@@ -208,6 +208,27 @@
                                     </p-colorPicker>
                                 </div>
                             </div>
+                            <div class="pl-3 border-l-2 border-slate-200 space-y-2">
+                                @if(rows.length === 0){
+                                    <div class="text-center text-gray-400 py-2">
+                                        <p class="text-sm" i18n="@@tabsPanelNoTabs">No hay pestañas configuradas</p>
+                                    </div>
+                                }
+
+                                <div class="divide-y divide-slate-200 max-h-[40vh] overflow-y-auto">
+                                    @for(row of rows; track row.id){
+                                        <div class="flex items-center justify-between gap-2 px-2 py-1">
+                                            <span class="text-sm truncate" [title]="row.title">{{ row.title }}</span>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <input [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" class="text-md text-slate-500 font-mono w-24 border rounded px-2 py-1">
+                                                <p-colorPicker [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" format="hex" appendTo="body"
+                                                    i18n-title="@@tabButtonColor" title="Color del botón">
+                                                </p-colorPicker>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Display options -->
@@ -245,33 +266,6 @@
                             <div class="flex items-center justify-between">
                                 <span class="text-sm text-gray-700" i18n="@@qlTooltipBold">Negrita</span>
                                 <p-inputSwitch [(ngModel)]="bold" inputId="bold"></p-inputSwitch>
-                            </div>
-                        </div>
-
-                        <!-- Button colours, grouped in a single block -->
-                        <div class="border rounded-lg">
-                            <div class="px-2 pt-2">
-                                <span class="font-medium text-sm" i18n="@@tabPanelsSection">Paneles</span>
-                            </div>
-
-                            @if(rows.length === 0){
-                                <div class="text-center text-gray-400 py-2">
-                                    <p class="text-sm" i18n="@@tabsPanelNoTabs">No hay pestañas configuradas</p>
-                                </div>
-                            }
-
-                            <div class="divide-y divide-slate-200 max-h-[40vh] overflow-y-auto">
-                                @for(row of rows; track row.id){
-                                    <div class="flex items-center justify-between gap-2 px-2 py-1">
-                                        <span class="text-sm truncate" [title]="row.title">{{ row.title }}</span>
-                                        <div class="flex items-center gap-2 shrink-0">
-                                            <input [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" class="text-md text-slate-500 font-mono w-24 border rounded px-2 py-1">
-                                            <p-colorPicker [ngModel]="row.color" (ngModelChange)="onRowColorChange(row.id, $event)" format="hex" appendTo="body"
-                                                i18n-title="@@tabButtonColor" title="Color del botón">
-                                            </p-colorPicker>
-                                        </div>
-                                    </div>
-                                }
                             </div>
                         </div>
                     </div>
