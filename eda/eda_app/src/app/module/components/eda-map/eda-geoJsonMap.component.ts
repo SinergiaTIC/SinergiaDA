@@ -136,11 +136,46 @@ export class EdaGeoJsonMapComponent implements OnInit, AfterViewInit, AfterViewC
         ),
         this.customOptions
       );
+      // Keep the popup open while the pointer is over it or travelling from the
+      // shape to it, so embedded links stay clickable. The popup is wider than
+      // the pointer path may cross empty map area: a short grace delay avoids
+      // closing on the way.
+      const CLOSE_DELAY = 250;
+      let closeTimer: any = null;
+      const cancelClose = () => {
+        if (closeTimer) {
+          clearTimeout(closeTimer);
+          closeTimer = null;
+        }
+      };
+      const scheduleClose = () => {
+        cancelClose();
+        closeTimer = setTimeout(() => {
+          closeTimer = null;
+          layer.closePopup();
+        }, CLOSE_DELAY);
+      };
       layer.on("mouseover", function () {
+        cancelClose();
         layer.openPopup();
+        const popupEl = layer.getPopup()?.getElement();
+        if (popupEl && !popupEl.dataset.hoverBound) {
+          popupEl.dataset.hoverBound = "1";
+          popupEl.addEventListener("mouseenter", cancelClose);
+          popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+            const layerEl = layer.getElement();
+            const entered = ev.relatedTarget as Node | null;
+            if (layerEl && entered && layerEl.contains(entered)) return;
+            scheduleClose();
+          });
+        }
       });
-      layer.on("mouseout", function () {
-        layer.closePopup();
+      layer.on("mouseout", function (e) {
+        // Keep the popup open when the pointer moves onto it so embedded links stay clickable
+        const popupEl = layer.getPopup()?.getElement();
+        const entered = e.originalEvent?.relatedTarget as Node | null;
+        if (popupEl && entered && popupEl.contains(entered)) return;
+        scheduleClose();
       });
       layer.on("click", (mouseevent, data) => {
         if (this.inject.linkedDashboard) {

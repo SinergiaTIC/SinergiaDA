@@ -173,21 +173,54 @@ html {
   
 
 .custom .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.96) !important;
     font: 11px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
-    pointer-events: none;
+    pointer-events: auto;
     z-index: 1;
   }
 
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-    background: #010913ce !important;
+    background: rgba(255, 255, 255, 0.96) !important;
     font: 12px ;
-    color: #fbfbfb  !important;;
+    color: #000000  !important;;
     cursor: pointer;
-    pointer-events: none;
+    pointer-events: auto;
     z-index: 1;
+}
+
+/* Hint line (e.g. cluster double-click hint) rendered at the bottom of map popups */
+.leaflet-popup-content .popup-hint {
+    font-size: 9px;
+    text-align: right;
+    margin-top: 2px;
+    opacity: 0.85;
+}
+
+/* Invisible hit area bridging the popup bottom and the hovered point, so the
+   pointer can travel from the point to the popup without closing it */
+.leaflet-popup .popup-hover-bridge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 16px;
+    pointer-events: auto;
+}
+
+/* Hover raise effect for individual map points (.map-point-lift added on mouseover)
+   Both classes keep the scale anchored to the point's own center: without
+   transform-box/transform-origin a scale on a spider point jumps away from the cursor */
+.map-point, .map-point-lift {
+    transition: transform .18s ease, filter .18s ease;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.map-point-lift {
+    transform: scale(1.1);
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 
 
