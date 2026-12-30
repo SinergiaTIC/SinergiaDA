@@ -322,27 +322,51 @@ export class MapUtilsService extends ApiService {
     labelGroup.addTo(map);
   };
 
-  // Open the popup on hover and keep it open while the pointer is over it, so
-  // embedded links stay clickable
+  // Open the popup on hover and keep it open while the pointer is over it or
+  // travelling from the point to it, so embedded links stay clickable. The
+  // popup is wider than the point, so the pointer can cross empty map area
+  // between both: a short grace delay avoids closing on the way.
   private bindHoverPopup = (circle: L.CircleMarker): void => {
-    circle.on("mouseover", function () {
-      this.openPopup();
-      const popupEl = this.getPopup()?.getElement();
-      if (popupEl && !popupEl.dataset.hoverBound) {
-        popupEl.dataset.hoverBound = "1";
-        popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
-          const markerEl = this.getElement();
-          const entered = ev.relatedTarget as Node | null;
-          if (markerEl && entered && markerEl.contains(entered)) return;
-          this.closePopup();
-        });
+    const CLOSE_DELAY = 250;
+    let closeTimer: any = null;
+
+    const cancelClose = () => {
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
       }
+    };
+    const scheduleClose = () => {
+      cancelClose();
+      closeTimer = setTimeout(() => {
+        closeTimer = null;
+        circle.closePopup();
+      }, CLOSE_DELAY);
+    };
+    const bindPopupListeners = () => {
+      const popupEl = circle.getPopup()?.getElement();
+      if (!popupEl || popupEl.dataset.hoverBound) return;
+      popupEl.dataset.hoverBound = "1";
+      // Entering the popup cancels a pending close while travelling to it
+      popupEl.addEventListener("mouseenter", cancelClose);
+      popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {
+        const markerEl = circle.getElement();
+        const entered = ev.relatedTarget as Node | null;
+        if (markerEl && entered && markerEl.contains(entered)) return;
+        scheduleClose();
+      });
+    };
+
+    circle.on("mouseover", () => {
+      cancelClose();
+      circle.openPopup();
+      bindPopupListeners();
     });
-    circle.on("mouseout", function (e) {
-      const popupEl = this.getPopup()?.getElement();
+    circle.on("mouseout", (e: L.LeafletMouseEvent) => {
+      const popupEl = circle.getPopup()?.getElement();
       const entered = e.originalEvent?.relatedTarget as Node | null;
       if (popupEl && entered && popupEl.contains(entered)) return;
-      this.closePopup();
+      scheduleClose();
     });
   };
 
@@ -364,11 +388,13 @@ export class MapUtilsService extends ApiService {
     };
     circle.on("mouseover", highlight);
     circle.on("mouseout", (e: L.LeafletMouseEvent) => {
-      // Keep the highlight while the pointer moves onto the popup to read it
+      // Keep the highlight while the pointer moves onto the popup to read it;
+      // if the popup is still open during the grace delay it is reset by the
+      // popup "remove" handler below when the popup finally closes
       const popupEl = circle.getPopup()?.getElement();
       const entered = e.originalEvent?.relatedTarget as Node | null;
       if (popupEl && entered && popupEl.contains(entered)) return;
-      reset();
+      if (!circle.isPopupOpen()) reset();
     });
     // Catch-all: the popup can also close while the pointer never re-enters
     // the point (e.g. leaving the popup straight to an empty map area)
