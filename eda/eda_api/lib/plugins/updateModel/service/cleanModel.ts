@@ -172,15 +172,32 @@ export class CleanModel {
                 r.source = 'update_model';
             });
 
-            // Recuperando los permisos provenientes de SinergiaCRM
-            // la propiedad source --> "EDA" indica que el permiso proviene de la applicacion y no de la base de datos
+            // Recover table/model grants made manually in the application for
+            // SinergiaDA groups. Roles generated from SinergiaCRM carry source =
+            // 'update_model' and are rebuilt on every reconstruction. Unstamped
+            // user grants are not rescued: the wiki only supports group grants.
             if(mgsmap.length!==0) {
+                const liveTables = new Set((main_model.ds.model?.tables ?? []).map((t: any) => t.table_name));
                 const userRoles = mgsmap[0].filter( (r:any) => {
-                    return r?.source === 'SDA' && !r.groupsName.find( (e: string) => e.startsWith('SCRM_'))
+                    const groupsName: string[] = r?.groupsName ?? [];
+                    const isScrmGroup = groupsName.some( (e: string) => e?.startsWith('SCRM_'));
+                    const isStampedRole = r?.source === 'SDA';
+                    const isManualGroupRole = r?.type === 'groups' && r?.source !== 'update_model';
+                    const tableExists = r?.table === 'fullModel' || liveTables.has(r?.table);
+                    return (isStampedRole || isManualGroupRole) && !isScrmGroup && tableExists;
                 });
 
+                // Stamp rescued roles so later rebuilds recognize them as manual grants.
+                userRoles.forEach( (r:any) => { r.source = 'SDA'; });
+
                 // Agregando los permisos agregados previamente en la aplicacion.
-                const all_roles =   [ ...model_granted_roles, ...userRoles];
+                const seen = new Set<string>();
+                const all_roles = [ ...model_granted_roles, ...userRoles].filter( (r:any) => {
+                    const key = JSON.stringify([r.type, r.table, r.column, r.groups, r.users, r.permission, r.none, r.global]);
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
                 main_model.ds.metadata.model_granted_roles = all_roles;
             }
 

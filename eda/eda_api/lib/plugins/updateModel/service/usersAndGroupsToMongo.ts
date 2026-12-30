@@ -277,7 +277,9 @@ export class userAndGroupsToMongo {
     const edaAdminGroup = mongoGroups.find(i => i.name === 'EDA_ADMIN');
     edaAdminGroup.users = admins.map(admin => admin._id);
 
-    // Ensure EDA_RO group contains all readonly users from CRM (excluding admins)
+    // Ensure EDA_RO group contains all readonly users from CRM (excluding admins).
+    // membership of SinergiaDA-native users is managed only in SinergiaDA, so
+    // keep current native members instead of rebuilding the group from CRM data.
     const edaROGroup = mongoGroups.find(i => i.name === 'EDA_RO');
     const edaAdminGroupId = '135792467811111111111110';
     if (edaROGroup) {
@@ -290,7 +292,22 @@ export class userAndGroupsToMongo {
         })
         .map(user => user._id);
 
-      edaROGroup.users = readonlyUserIds;
+      const nativeMemberIds = (edaROGroup.users ?? [])
+        .filter(userId => {
+          const user = mongoUsers.find(u => u._id.toString() === userId.toString());
+          if (!user) return false;
+          const isCrmUser = crmUsers.some(cu => cu.email === user.email);
+          const isAdmin = user.role.some(r => r.toString() === edaAdminGroupId);
+          return !isCrmUser && !isAdmin;
+        });
+
+      const seen = new Set<string>();
+      edaROGroup.users = [...nativeMemberIds, ...readonlyUserIds].filter(userId => {
+        const key = userId.toString();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
     }
 
     // Save changes to database

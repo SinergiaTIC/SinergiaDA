@@ -61,6 +61,9 @@ export class GlobalFiltersService {
             visited = this.findRelations(modelTables, startTable, visited);
 
             for (const table of queryTables) {
+                // Fields of a SQL panel created from scratch carry no table_id
+                if (!table) continue;
+
                 const id_table = table.split('.')[0];
 
                 if (!visited.has(id_table)) {
@@ -124,7 +127,7 @@ export class GlobalFiltersService {
 
             panelQuery.fields.forEach((field: any) => {
                 const table_id = field.table_id;
-                if (!queryTables.includes(table_id)) queryTables.push(table_id);
+                if (table_id && !queryTables.includes(table_id)) queryTables.push(table_id);
             });
 
             const rootTable = panelQuery.rootTable || tables[0].table_name;
@@ -137,22 +140,29 @@ export class GlobalFiltersService {
 
     public filterPanels(tables: any[], panels: EdaPanel[], rootPanel?: any): any[] {
         const filteredPanels: any[] = panels.filter((panel) => panel.content);
+        // SQL panels have no root table nor table_id in their fields (a query pasted
+        // directly in SQL mode), so they can't take part in the relation graph.
+        const isSqlPanel = (panel: any): boolean => panel.content?.query?.query?.queryMode === 'SQL';
 
         for (const panel of filteredPanels) {
+            if (isSqlPanel(panel)) continue;
+
             const queryTables: string[] = [];
             const panelQuery = panel.content.query.query;
 
             panelQuery.fields.forEach((field: any) => {
                 const table_id = field.table_id;
-                if (!queryTables.includes(table_id)) queryTables.push(table_id);
+                if (table_id && !queryTables.includes(table_id)) queryTables.push(table_id);
             });
 
             const rootTable = panelQuery.rootTable || tables[0].table_name;
             this.assertTable(rootTable, queryTables, tables);
         }
 
-        if (!rootPanel) rootPanel = filteredPanels[0];
-
+        if (!rootPanel) {
+            // The reference panel defines the relation graph, so prefer a TREE one
+            rootPanel = filteredPanels.find((panel: any) => !isSqlPanel(panel)) || filteredPanels[0];
+        }
 
         if (rootPanel) {
             const firstPanelRelatedTables = this.findRelatedTables(tables, rootPanel);
@@ -163,12 +173,15 @@ export class GlobalFiltersService {
                 panel.avaliable = panel.avaliable || true;
                 panel.visible = panel.visible || true;
 
+                // SQL panels receive filters through ${table.column} marks in their SQL
+                // expression, so they are always offered regardless of the relation graph.
+                if (isSqlPanel(panel)) return;
 
                 const fields = panel.content.query.query.fields;
 
                 for (const field of fields) {
-                    const table_id = field.table_id.split('.')[0];
-                    if (!firstPanelRelatedTables.has(table_id)) panelIncluded = false;
+                    const table_id = field.table_id?.split('.')[0];
+                    if (!table_id || !firstPanelRelatedTables.has(table_id)) panelIncluded = false;
                 }
 
                 if (!panelIncluded) {

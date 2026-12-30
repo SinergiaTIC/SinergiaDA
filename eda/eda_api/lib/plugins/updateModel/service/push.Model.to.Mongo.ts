@@ -56,9 +56,13 @@ export class pushModelToMongo {
         table.columns.forEach((column: any) => {
           if(column.computed_column==='computed') {
 
-            newModelTables.find((table: any) => {
-              return table.table_name === tableName;
-            }).columns.push(column);
+            const targetTable = newModelTables.find((t: any) => {
+              return t.table_name === tableName;
+            });
+            // Skip computed columns whose table no longer exists or whose name
+            // is now defined by the rebuilt model.
+            if (!targetTable || targetTable.columns.some((c: any) => c.column_name === column.column_name)) return;
+            targetTable.columns.push(column);
 
           }
         })
