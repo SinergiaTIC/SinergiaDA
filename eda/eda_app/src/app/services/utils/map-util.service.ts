@@ -347,6 +347,12 @@ export class MapUtilsService extends ApiService {
       const popupEl = circle.getPopup()?.getElement();
       if (!popupEl || popupEl.dataset.hoverBound) return;
       popupEl.dataset.hoverBound = "1";
+      // Invisible bridge covering the gap between the popup bottom and the point
+      // top: the pointer crosses it while travelling to the popup, so no
+      // mouseleave happens on the way and slow movements do not close it
+      const bridge = document.createElement("div");
+      bridge.className = "popup-hover-bridge";
+      popupEl.appendChild(bridge);
       // Entering the popup cancels a pending close while travelling to it
       popupEl.addEventListener("mouseenter", cancelClose);
       popupEl.addEventListener("mouseleave", (ev: MouseEvent) => {

@@ -198,6 +198,17 @@ html {
     opacity: 0.85;
 }
 
+/* Invisible hit area bridging the popup bottom and the hovered point, so the
+   pointer can travel from the point to the popup without closing it */
+.leaflet-popup .popup-hover-bridge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 16px;
+    pointer-events: auto;
+}
+
 /* Hover raise effect for individual map points (.map-point-lift added on mouseover)
    Both classes keep the scale anchored to the point's own center: without
    transform-box/transform-origin a scale on a spider point jumps away from the cursor */
