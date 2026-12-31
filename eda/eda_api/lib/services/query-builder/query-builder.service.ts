@@ -1101,8 +1101,8 @@ export abstract class QueryBuilderService {
 
             /**Mark tables to avoid undesired replaces */
             tablesNoSchema.forEach((table, i) => {
-                let whitespaces = `[\n\r\s]*`
-                let reg = new RegExp(`${tablesInQuery[i]}` + whitespaces, "g");
+                const escapedTable = tablesInQuery[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                let reg = new RegExp(`(?<!\\w)${escapedTable}(?!\\w)`, "g");
                 query = query.replace(reg, `┘┘${tablesInQuery[i]}┘┘`);
 
             });
@@ -1270,8 +1270,8 @@ export abstract class QueryBuilderService {
             let joinsubstitute = '';
             joinsubstitute = this.buildPermissionJoin(origin, permissionJoins, permissions, SCHEMA);
 
-            let whitespaces = `[\n\r\s]*`
-            let reg = new RegExp(`${tableWithSchema}` + whitespaces, "g");
+            const escapedMarker = tableWithSchema.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            let reg = new RegExp(escapedMarker, "g");
 
             let out = sqlquery.replace(reg, joinsubstitute);
             return out;
